@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/TheCreator0169/convert/actions/workflows/tests.yml/badge.svg)](https://github.com/TheCreator0169/convert/actions/workflows/tests.yml)
 
-Right-click files in Explorer, choose **Convert**, pick a format. Everything runs on your PC: your files are never uploaded,
+Right-click files in Explorer, choose **Convert**, pick a format, done. On Windows 11 **Convert** is a submenu, like WinRAR's: one click converts, no window. Everything runs on your PC: your files are never uploaded,
 no account, no analytics. Once a day Convert asks GitHub whether a newer version exists (the only network call; turn it off with `"update_check": false` in `%APPDATA%\Convert\settings.json`).
 
 <p align="center"><img src="assets/screenshot.png" alt="The Convert window with a PNG ready to become a JPEG" width="442"></p>
@@ -21,16 +21,31 @@ The result goes **next to the original** and nothing is overwritten. Convert man
 
 A HEIC with several images, converted to a single-image format, gives one file per image (`name_1.jpg`, `name_2.jpg`, ...).
 
+## Quick convert (Windows 11)
+
+Right-click one or more files, **Convert**, then **Convert to ...**. The file is converted at once, with no window, **next to the original**, and a Windows notification tells you when it is done (or what failed).
+
+| You select | The submenu offers |
+|---|---|
+| 🖼️ Images | JPEG, PNG, WebP, PDF |
+| 🎵 Audio | MP3, M4A, WAV, FLAC |
+| 🎬 Video | MP4, WebM, GIF, MP3 |
+| 📄 Documents | PDF, DOCX, TXT |
+| 📕 PDF | PNG, JPEG, TXT |
+
+- When all selected files share a format (all `.png`), that format is left out of the list. A mixed selection (for example images and documents) only offers **Open Convert...**; audio plus video counts as audio.
+- **Open Convert...** at the bottom opens the window, with every format and option above.
+- On Windows 10, or under **Show more options** (Shift+F10) on Windows 11, **Convert** opens the window directly.
+
 ## Install
 
-1. Download `Convert-Setup-vX.Y.Z.exe` from the [latest release](https://github.com/TheCreator0169/convert/releases/latest).
-2. Run it (no admin rights needed, except for the optional Windows 11 menu step below).
+1. Download `Convert-Setup-vX.Y.Z.exe` from the [latest release](https://github.com/TheCreator0169/convert/releases/latest) and run it. No admin rights are needed, except for the optional Windows 11 step.
+2. Windows 11: leave **Show Convert in the Windows 11 right-click menu** ticked and **accept the one administrator (UAC) prompt** within about 2 minutes (otherwise the option is skipped). It registers a small signed package and adds its certificate to the Trusted People store. What is trusted and how to remove it: [SECURITY.md](SECURITY.md).
 3. Right-click any file and choose **Convert**.
 
+- Windows 11 puts **Convert** in the **Applications extensions** submenu first. To get it in the main menu: right-click a file, **Customize menu** (*Personnaliser le menu*) at the bottom, **App extensions** (*Extensions d'application*), switch **Convert** on. Seen on build 26300; the wording may differ.
+- Declined the prompt or unticked the option? **Convert** stays under **Show more options** and opens the window.
 - Windows warns "protected your PC"? Click **More info**, then **Run anyway**. The installer is not signed.
-- Windows 11: the setup offers **Show Convert in the Windows 11 right-click menu** (ticked by default). It registers a small signed package and adds a certificate to the Trusted People store, which needs **you to accept one administrator (UAC) prompt** (answer it within about 2 minutes, or the option is skipped). Decline it, or untick the option, and **Convert** stays under **Show more options** (or Shift+F10). What is trusted and how to remove it: [SECURITY.md](SECURITY.md).
-- Windows 11, to have **Convert** in the main right-click menu: Windows first puts it in the **Applications extensions** submenu. Right-click a PNG (or any file), choose **Customize menu** (*Personnaliser le menu* in French) at the bottom, open **App extensions** (*Extensions d'application*) and switch **Convert** on. Seen on Windows 11 build 26300; the wording may differ on other builds.
-- Windows 11 quick convert (v0.2.5): the **Convert** entry opens a submenu with **Convert to <format>** for the usual targets of the selected file (for example PNG, JPEG and WebP for an image, MP3 and FLAC for audio). It converts straight away without opening the window, and the result goes **next to the original**; **Open Convert...** at the bottom opens the window as before.
 - Audio and video need ffmpeg: `winget install Gyan.FFmpeg`. Everything else works without it.
 
 Untested on other machines: keep your originals until you trust it.

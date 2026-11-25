@@ -7,12 +7,26 @@ from . import settings
 from .formats import OUTPUTS
 
 
-def cli(argv):
-    if getattr(sys, "frozen", False):  # a windowed exe has no console: attach the parent's so output shows
+USAGE = """Convert for Windows
+  Convert.exe [files]               open the window
+  Convert.exe --quick FORMAT files  convert without a window (the Explorer submenu); the result is a notification
+  Convert.exe --cli [FORMAT files]  convert in a console; --cli alone lists the format ids
+  Convert.exe --install-menu        add Convert to the Explorer menu (current user)
+  Convert.exe --uninstall-menu      remove it
+  Convert.exe --version | --help"""
+
+
+def _attach_console():
+    """A windowed exe has no console: attach the parent's so the output shows."""
+    if getattr(sys, "frozen", False):
         import ctypes
         if ctypes.windll.kernel32.AttachConsole(-1):
             sys.stdout = open("CONOUT$", "w", encoding="utf-8")
             sys.stderr = sys.stdout
+
+
+def cli(argv):
+    _attach_console()
     if not argv:
         for t, fmts in OUTPUTS.items():
             print(f"{t}: " + " ".join(fmts))
@@ -43,10 +57,19 @@ def main(argv=None):
     if argv and argv[0] == "--quick":
         from . import quick
         return quick.run(argv[1:])
+    if argv and argv[0] in ("--version", "--help", "-h"):
+        _attach_console()
+        from .version import CONVERT_VERSION
+        print(f"Convert {CONVERT_VERSION}" if argv[0] == "--version" else USAGE)
+        return 0
     if argv and argv[0] in ("--install-menu", "--uninstall-menu"):
         from . import shell_integration
         (shell_integration.install if argv[0] == "--install-menu" else shell_integration.uninstall)()
         return 0
+    if argv and argv[0].startswith("--"):  # a typo must not open the window or be dropped silently
+        _attach_console()
+        print(f"unknown option {argv[0]}\n{USAGE}", file=sys.stderr)
+        return 2
     from . import ui
     from .converter import _is_network_path
     return ui.run([a for a in argv if not _is_network_path(a) and Path(a).is_file()])  # is_file() would touch a UNC share

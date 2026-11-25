@@ -182,5 +182,29 @@ class Toast(unittest.TestCase):
             self.winreg.OpenKey(self.winreg.HKEY_CURRENT_USER, self.key)
 
 
+class MainOptions(unittest.TestCase):
+    def run_main(self, *argv):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_version_and_help(self):
+        from convert_win.version import CONVERT_VERSION
+        self.assertEqual(self.run_main("--version"), (0, f"Convert {CONVERT_VERSION}\n", ""))
+        code, out, _ = self.run_main("--help")
+        self.assertEqual(code, 0)
+        self.assertIn("--quick FORMAT", out)
+
+    def test_unknown_option_is_an_error_not_a_window(self):
+        with mock.patch("convert_win.ui.run") as ui_run:
+            code, out, err = self.run_main("--qiuck", "jpg")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("unknown option --qiuck", err)
+        ui_run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
