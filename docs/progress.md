@@ -7,7 +7,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 **Latest published release: v0.2.5** (quick-convert flyout in the Windows 11 menu; tag CI green).
 
-**v0.2.6 in progress (2026-12-11): audit release. Not committed, not built with `build.ps1`, not published.**
+**v0.2.6 in progress (2026-12-11): audit release. Committed and built locally, not pushed, not published.**
 - Security: HTML input can no longer read a local file through a background; RTF nesting capped at 1000; ffconcat playlists refused; the elevated PowerShell steps load system modules only.
 - Stability: 60 s timeout on the ffmpeg probe and encoder test; cancel kills a stubborn ffmpeg and stays a cancel when the output is locked; closing during a batch hides the window and quits when the batch ends; the quick-convert toast names what was dropped.
 - Speed: pymupdf, send2trash and urllib.request are imported on first use (`convert_win.ui` import about 520 ms to 225 ms on this PC).

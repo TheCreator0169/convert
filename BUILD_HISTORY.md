@@ -285,3 +285,15 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Tests in source mode: 549, 1 skipped, all pass.
 - Tested on the user's PC: the installed v0.2.5 shows the submenu under Applications extensions, a quick JPEG conversion creates the file beside the original, the toast appears with the logo (frozen `Convert.exe --quick`, run by hand).
 - Not verified: the installer of the final build (with the logo) was not installed (the previous build was, same installer, only the exe differs); a quick conversion of audio/video/document/PDF files through the menu; more than 500 selected files and mixed types; whether Explorer always calls GetState before EnumSubCommands (it did here); uninstall removing the AppUserModelId key (tested with a throw-away key only); other Windows 11 builds and Windows 10.
+
+## v0.2.6 (2026-12-11)
+
+- Built with `build.ps1 v0.2.6` from commit `b9dd20c`. The audit release. Not published.
+- Convert.exe sha256 `e1f3d85099ee301305eca3785a08502d818c317842f2fedb9bffa69f82e9d2c5`.
+- Convert-Setup-v0.2.6.exe sha256 `30d20203cf73a28fcf6c4b0abe3eaa0c2b2bda7895fb27c78629cccc333dd19b`.
+- Security: an HTML file could read a local picture into the PDF through a background (fixed); RTF nesting capped at 1000; ffconcat playlists refused; the elevated PowerShell steps load system modules only.
+- Stability: 60 s timeout on the ffmpeg probe and encoder test; a cancel stays a cancel when the output is locked; closing during a batch hides the window and quits when the batch ends; the quick-convert toast names what was dropped.
+- Speed: pymupdf, send2trash and urllib.request are imported on first use (window module import about 520 ms to 225 ms).
+- Build fix: the shell extension did not compile from a folder with a space in its name (the project moved to `Convert App`).
+- Tests in source mode: 561, 1 skipped, all pass. Frozen smoke test passed (run by `build.ps1`).
+- Not verified: install or upgrade of this setup, the window and `--quick` in the frozen exe, the Explorer submenu, both UAC paths. Open: the elevated steps still run from a user-writable folder (`docs\known-issues.md`).
