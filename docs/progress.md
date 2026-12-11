@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.7 in progress (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
+**v0.2.7 built, not published (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
 
 **Latest published release: v0.2.5** (quick-convert flyout in the Windows 11 menu; tag CI green).
 

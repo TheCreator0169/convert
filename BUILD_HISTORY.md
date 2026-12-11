@@ -297,3 +297,13 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Build fix: the shell extension did not compile from a folder with a space in its name (the project moved to `Convert App`).
 - Tests in source mode: 561, 1 skipped, all pass. Frozen smoke test passed (run by `build.ps1`).
 - Not verified: install or upgrade of this setup, the window and `--quick` in the frozen exe, the Explorer submenu, both UAC paths. Open: the elevated steps still run from a user-writable folder (`docs\known-issues.md`).
+
+## v0.2.7 (2026-12-11)
+
+- Built with `build.ps1 v0.2.7` from commit `96e0d63`. Not published.
+- Convert.exe sha256 `84e8c3d00f1405157e99d42879938a834e5560d3f05c1c508494d88c411f6522`.
+- Convert-Setup-v0.2.7.exe sha256 `b45ec7c171e11e3125f5fbafac867219ee31baa86202fbaabf67bc691026e6f1`.
+- Added: in the installed app, a click on the update line downloads that release's installer and its `.sig`, runs it only if signed with the release key (`tools\release_sign.ps1`, version included), closes Convert and starts the installer. Any failure opens the release page.
+- Publishing now needs `Convert-Setup-vX.Y.Z.exe.sig` as a second asset.
+- Tests in source mode: 570, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: the click in the frozen app against a real release (copies up to v0.2.6 only show the link, so first possible from v0.2.7 to v0.2.8), install of this setup.
