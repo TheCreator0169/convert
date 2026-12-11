@@ -335,3 +335,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - The update line stays: the release page found is kept in settings.json and shown at every launch until installed.
 - Tests in source mode: 586, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: the update line on screen, install of this setup.
+
+## v0.2.11 (2026-12-11)
+
+- Built with `build.ps1 v0.2.11` from commit `a9bc617`. Not published.
+- Convert.exe sha256 `1bc77b84d48d64dd60195a870e453e74c8b9960beaac643a82154be1cff6719e`.
+- Convert-Setup-v0.2.11.exe sha256 `394e30c3875c58156c70e1df9cd6dfa2f12ba28bcec563662869900b6e9e54fe`.
+- A stopped setup leaves the app working: the runtime is in `_internal-0.2.11`, Convert.exe is replaced last.
+- Tests in source mode: 589, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: install of this setup over an older version, the Windows 11 menu after it.

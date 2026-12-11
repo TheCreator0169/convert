@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.11 in progress (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). Not committed; version not bumped, not built.
+**v0.2.11 in progress (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, not published.
 
 **v0.2.10 in progress (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass. Committed `bced727`, built from `e1e98f7`, PUBLISHED 2026-12-11 (release v0.2.10, `6e839bb`, CI green, download and signature checked with the app's code).
 
