@@ -10,6 +10,7 @@ param(
     [Security.SecureString]$Password
 )
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = "$PSHOME\Modules"  # also right when started from PowerShell 7
 
 function ConvertTo-Plain([Security.SecureString]$Secure) {
     $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)

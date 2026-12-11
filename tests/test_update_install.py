@@ -25,9 +25,11 @@ def sign(folder, setup_bytes, password="correct horse battery"):
     ps = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
     script = ROOT / "tools" / "release_sign.ps1"
     pw = f"(ConvertTo-SecureString '{password}' -AsPlainText -Force)"
+    # CI runs the tests from PowerShell 7: its module path breaks ConvertTo-SecureString in Windows PowerShell
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     if not key.exists():
-        subprocess.run(ps + [f"& '{script}' -NewKey -KeyFile '{key}' -Password {pw}"], check=True, capture_output=True)
-    subprocess.run(ps + [f"& '{script}' -Setup '{setup}' -KeyFile '{key}' -Password {pw}"], check=True, capture_output=True)
+        subprocess.run(ps + [f"& '{script}' -NewKey -KeyFile '{key}' -Password {pw}"], check=True, capture_output=True, env=env)
+    subprocess.run(ps + [f"& '{script}' -Setup '{setup}' -KeyFile '{key}' -Password {pw}"], check=True, capture_output=True, env=env)
     return int(Path(f"{key}.pub").read_text(), 16), Path(f"{setup}.sig").read_bytes()
 
 
