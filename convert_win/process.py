@@ -29,6 +29,11 @@ def find_tool(name):
         cand = Path(d) / f"{name}.exe"
         if cand.is_file():
             return str(cand)
+    # Just installed by winget (the installer can do it): this process may still have the PATH from before.
+    local = os.environ.get("LOCALAPPDATA", "")
+    cand = Path(local) / "Microsoft" / "WinGet" / "Links" / f"{name}.exe"
+    if os.path.isabs(local) and not local.startswith(("\\\\", "//")) and cand.is_file():
+        return str(cand)
     return None
 
 

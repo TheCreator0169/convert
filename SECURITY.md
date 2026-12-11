@@ -8,6 +8,7 @@ Open an [issue](https://github.com/TheCreator0169/convert/issues) on this reposi
 
 - Converts files on your PC. Files never leave it. No telemetry.
 - Network: a daily anonymous request to the GitHub releases API (switch `update_check` in `settings.json`). Nothing else happens until you click the update line. Then Convert downloads the installer and its signature from this repository's releases, runs it only if the signature (the maintainer's own key, version included) matches, closes, and you go through the installer yourself.
+- When ffmpeg is missing, the installer offers (ticked box) to install it with `winget` (package `Gyan.FFmpeg`, which downloads it and accepts its licence on your behalf). Untick it and nothing is downloaded. A silent install never does it.
 - The original file is never overwritten.
 - The installer needs no admin rights (only the optional Windows 11 menu step asks for one, see below) and is **not code-signed**, so Windows SmartScreen may warn. Check the SHA-256 shown on the release page against the file you downloaded.
 

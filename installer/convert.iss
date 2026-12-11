@@ -42,6 +42,16 @@ english.FfmpegMissing=ffmpeg was not found. Images and documents work now; audio
 french.FfmpegMissing=ffmpeg est introuvable. Les images et les documents fonctionnent; l'audio et la video demandent ffmpeg. Pour l'installer, ouvrez un terminal et lancez : winget install Gyan.FFmpeg  (puis relancez Convert).
 english.Win11Menu=Show Convert in the Windows 11 right-click menu (adds a certificate for your account only)
 french.Win11Menu=Afficher Convert dans le menu clic droit de Windows 11 (ajoute un certificat pour votre compte seulement)
+english.FfmpegTitle=ffmpeg
+french.FfmpegTitle=ffmpeg
+english.FfmpegWhy=Needed for audio and video.
+french.FfmpegWhy=Necessaire pour l'audio et la video.
+english.FfmpegNotFound=ffmpeg was not found on this PC.
+french.FfmpegNotFound=ffmpeg n'a pas ete trouve sur ce PC.
+english.FfmpegInstall=Install ffmpeg now (downloaded by winget, Gyan.FFmpeg; you accept its licence)
+french.FfmpegInstall=Installer ffmpeg maintenant (telecharge par winget, Gyan.FFmpeg ; vous acceptez sa licence)
+english.FfmpegInstalling=Installing ffmpeg, this can take a few minutes...
+french.FfmpegInstalling=Installation de ffmpeg, cela peut prendre quelques minutes...
 english.OpenConvert=Open Convert
 french.OpenConvert=Ouvrir Convert
 english.AppRunning=Convert is already running. Close it, then click OK to continue, or Cancel to quit.
@@ -148,6 +158,41 @@ begin
   Result := RegValueExists(HKCU, 'Software\Convert', 'Win11Trust');
 end;
 
+{ ffmpeg is not bundled. When it is missing and winget is there, one page offers to install it (ticked, the user may untick). }
+var
+  FfmpegPage: TInputOptionWizardPage;
+
+function WingetExe(): String;
+begin
+  Result := ExpandConstant('{localappdata}\Microsoft\WindowsApps\winget.exe');
+end;
+
+function HasFfmpeg(): Boolean;
+begin
+  { winget puts ffmpeg in Links; a program started before that does not have it on its PATH yet }
+  Result := (FileSearch('ffmpeg.exe', GetEnv('PATH')) <> '')
+    or FileExists(ExpandConstant('{localappdata}\Microsoft\WinGet\Links\ffmpeg.exe'));
+end;
+
+{ /ffmpegpage=1 shows the page on a PC that already has ffmpeg, to try it }
+function OfferFfmpeg(): Boolean;
+begin
+  Result := FileExists(WingetExe()) and (not HasFfmpeg() or (ExpandConstant('{param:ffmpegpage|0}') = '1'));
+end;
+
+procedure InitializeWizard();
+begin
+  FfmpegPage := CreateInputOptionPage(wpSelectTasks, CustomMessage('FfmpegTitle'), CustomMessage('FfmpegWhy'),
+    CustomMessage('FfmpegNotFound'), False, False);
+  FfmpegPage.Add(CustomMessage('FfmpegInstall'));
+  FfmpegPage.Values[0] := True;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = FfmpegPage.ID) and not OfferFfmpeg();
+end;
+
 { An upgrade: unregister the old package first, so Explorer's COM host lets go of ConvertMenu.dll before the files are replaced. }
 procedure CurStepChanged(CurStep: TSetupStep);
 var
@@ -161,6 +206,13 @@ begin
       Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
         '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
+  { never in a silent run: nobody saw the box. A failure shows on the last page, with the command to type. }
+  if (CurStep = ssPostInstall) and not WizardSilent and OfferFfmpeg() and FfmpegPage.Values[0] then
+  begin
+    WizardForm.StatusLabel.Caption := CustomMessage('FfmpegInstalling');
+    Exec(WingetExe(), 'install -e --id Gyan.FFmpeg --source winget --accept-package-agreements --accept-source-agreements',
+      '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+  end;
 end;
 
 function InitializeSetup(): Boolean;
@@ -173,14 +225,14 @@ begin
   Result := not AppBlocks(UninstallSilent);
 end;
 
-{ Last page: say whether ffmpeg is there. It is not bundled; nothing is downloaded or installed here. }
+{ Last page: say whether ffmpeg is there. }
 procedure CurPageChanged(CurPageID: Integer);
 var
   Note: String;
 begin
   if CurPageID = wpFinished then
   begin
-    if FileSearch('ffmpeg.exe', GetEnv('PATH')) <> '' then
+    if HasFfmpeg() then
       Note := CustomMessage('FfmpegFound')
     else
       Note := CustomMessage('FfmpegMissing');

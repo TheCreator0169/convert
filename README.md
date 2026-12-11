@@ -46,7 +46,7 @@ Right-click one or more files, **Convert**, then **Convert to ...**. The file is
 - Windows 11 puts **Convert** in the **Applications extensions** submenu first. To get it in the main menu: right-click a file, **Customize menu** (*Personnaliser le menu*) at the bottom, **App extensions** (*Extensions d'application*), switch **Convert** on. Seen on build 26300; the wording may differ.
 - Declined the prompt or unticked the option? **Convert** stays under **Show more options** and opens the window.
 - Windows warns "protected your PC"? Click **More info**, then **Run anyway**. The installer is not signed.
-- Audio and video need ffmpeg: `winget install Gyan.FFmpeg`. Everything else works without it.
+- Audio and video need ffmpeg. When it is missing, the installer offers to install it with winget (you can untick it); by hand: `winget install Gyan.FFmpeg`. Everything else works without it.
 
 Untested on other machines: keep your originals until you trust it.
 
@@ -60,7 +60,7 @@ Windows Settings, Apps, Convert. It removes the program, the menu entries, the W
 
 ## Security
 
-Everything runs locally; the only network calls are the optional daily update check and the download you start by clicking the update line. The installer is not code-signed. It needs no admin rights, except for the optional Windows 11 menu step, which asks once to add one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
+Everything runs locally; the only network calls are the optional daily update check the download you start by clicking the update line, and winget fetching ffmpeg if you leave that box ticked in the installer. The installer is not code-signed. It needs no admin rights, except for the optional Windows 11 menu step, which asks once to add one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
 
 ## Known limits
 
