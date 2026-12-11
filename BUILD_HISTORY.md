@@ -1,4 +1,4 @@
-﻿# Build history
+# Build history
 
 ## v0.1.0 (2026-11-18, not tagged, not committed)
 
@@ -326,3 +326,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Fixed: since v0.2.4 the installer left out `_internal\assets` (logo and arrows missing in the installed app).
 - Tests in source mode: 585, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: the new menus and window entries on screen, install of this setup, a layered PSD.
+
+## v0.2.10 (2026-12-11)
+
+- Built with `build.ps1 v0.2.10` from commit `e1e98f7`. Not published.
+- Convert.exe sha256 `ee1a6737870a64bb63dd108b4f4192a395d3ded7dfd70a819fe24cf03e820f05`.
+- Convert-Setup-v0.2.10.exe sha256 `61a2e5fd84e8f9f456940853baf8813c41df0702515001dcdad66b10db88e0fc`.
+- The update line stays: the release page found is kept in settings.json and shown at every launch until installed.
+- Tests in source mode: 586, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: the update line on screen, install of this setup.

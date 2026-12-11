@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.10 in progress (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass from source. Not committed, not built.
+**v0.2.10 in progress (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass. Committed `bced727`, built from `e1e98f7`, not published.
 
 **v0.2.9 coded (2026-12-11): new conversions, "lot 1" approved by the user. 585 tests pass. Committed `398f9fa`, built, PUBLISHED 2026-12-11 (release v0.2.9, `5d2b156`, CI green, download and signature checked with the app's code).**
 Plan (order; tests after each step; commit/build/publish only on the user's word):
