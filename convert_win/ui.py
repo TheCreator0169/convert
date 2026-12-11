@@ -51,7 +51,8 @@ class MessageLabel(QLabel):
 
 
 class UpdateNotice(QLabel):
-    """A plain line of text above the drop box: blue, underlined on hover. Not a button; a click opens the release page."""
+    """A plain line of text above the drop box: blue, underlined on hover. Not a button; a click installs the update
+    (installed app) or opens the release page (source run)."""
     def __init__(self):
         super().__init__("A new version is available")
         self.setObjectName("update")
@@ -60,12 +61,23 @@ class UpdateNotice(QLabel):
         self.setAccessibleName("A new version is available")
         self.setAccessibleDescription("Press Enter to open the release page.")
         self.url = ""
+        self.tag = ""  # set when the update can be installed from here
+        self.install = None  # called with the tag; the window sets it
         self.hide()
 
     def show_for(self, url):
         if update_check.safe_page(url):  # only a page of this project's releases
             self.url = url
+            tag = url.rsplit("/", 1)[-1]
+            if getattr(sys, "frozen", False) and self.install and update_check.parse(tag):
+                self.tag = tag
+                self.ready()
             self.show()
+
+    def ready(self):
+        self.setText(f"Update ready: click to install {self.tag}")
+        self.setAccessibleName(f"Update ready: click to install {self.tag}")
+        self.setAccessibleDescription("Press Enter to download and install it.")
 
     def _underline(self, on):
         f = self.font()
@@ -73,8 +85,10 @@ class UpdateNotice(QLabel):
         self.setFont(f)
 
     def _open(self):
-        """The one way to open the page, by click or by key: only a page of this project's releases."""
-        if update_check.safe_page(self.url):
+        """The one way to act, by click or by key."""
+        if self.tag:
+            self.install(self.tag)
+        elif update_check.safe_page(self.url):  # only a page of this project's releases
             webbrowser.open(self.url)
 
     def showEvent(self, e):
@@ -138,6 +152,18 @@ class UpdateCheck(QObject):
         url = update_check.newer_release_url(CONVERT_VERSION)
         if url:
             self.found.emit(url)  # delivered on the GUI thread
+
+
+class UpdateDownload(QObject):
+    """Downloads and checks the installer on a daemon thread."""
+    done = Signal(str)  # the verified installer, or "" when it could not be had
+
+    def start(self, tag):
+        threading.Thread(target=self._run, args=(tag,), daemon=True).start()
+
+    def _run(self, tag):
+        path = update_check.download(tag, settings.log_dir().parent / "updates")
+        self.done.emit(str(path or ""))
 
 
 def _asset(name):
@@ -492,7 +518,9 @@ class Window(QWidget):
         row.setColumnMinimumWidth(0, 80)
         row.setColumnMinimumWidth(2, 80)
         self.update_notice = UpdateNotice()
+        self.update_notice.install = self._install_update
         self.updater = None
+        self.download = None  # the running UpdateDownload
         lay = QVBoxLayout(self)
         lay.addWidget(self.update_notice)
         lay.addWidget(self.list)
@@ -527,6 +555,37 @@ class Window(QWidget):
         self.updater.found.connect(self.update_notice.show_for, Qt.QueuedConnection)  # the label is only touched on the GUI thread
         self.updater.start()
         return True
+
+    def _install_update(self, tag):
+        """Click on the update line: download, check, close Convert, start the installer. The user goes through it."""
+        if self.download:
+            return
+        if self.worker:
+            self._say("Wait for the conversion to finish, then update.", "muted")
+            return
+        self.update_notice.setText(f"Downloading {tag}...")
+        self.download = UpdateDownload()
+        self.download.done.connect(self._update_downloaded, Qt.QueuedConnection)
+        self.download.start(tag)
+
+    def _update_downloaded(self, path):
+        self.download = None
+        self.update_notice.ready()
+        if not path:  # offline, or the file is not signed by this project: never run, show the page as before
+            self.update_notice.tag = ""
+            self.update_notice.setText("A new version is available")
+            self._say("The update could not be downloaded and checked: the release page is open.", "error")
+            webbrowser.open(self.update_notice.url)
+        elif self.worker:  # a conversion was started meanwhile
+            self._say("Update downloaded: click the update line again after this conversion.", "muted")
+        else:
+            try:
+                os.startfile(path)
+            except OSError as e:  # refused or blocked by Windows or an antivirus: Convert stays open
+                log.warning("installer not started: %s", e)
+                self._say("The installer could not be started.", "error")
+                return
+            QApplication.instance().quit()  # Convert must be closed while the files are replaced
 
     def _theme_menu(self, pos):
         """Right-click on the version: System, Dark or Light. The choice applies at once and is saved."""

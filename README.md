@@ -5,7 +5,7 @@
 [![tests](https://github.com/TheCreator0169/convert/actions/workflows/tests.yml/badge.svg)](https://github.com/TheCreator0169/convert/actions/workflows/tests.yml)
 
 Right-click files in Explorer, choose **Convert**, pick a format, done. On Windows 11 **Convert** is a submenu, like WinRAR's: one click converts, no window. Everything runs on your PC: your files are never uploaded,
-no account, no analytics. Once a day Convert asks GitHub whether a newer version exists (the only network call; turn it off with `"update_check": false` in `%APPDATA%\Convert\settings.json`).
+no account, no analytics. Once a day Convert asks GitHub whether a newer version exists, and only when you click the update line, downloads that installer from this repository's releases, checks its signature and starts it (turn the check off with `"update_check": false` in `%APPDATA%\Convert\settings.json`).
 
 <p align="center"><img src="assets/screenshot.png" alt="The Convert window with a PNG ready to become a JPEG" width="442"></p>
 
@@ -60,7 +60,7 @@ Windows Settings, Apps, Convert. It removes the program, the menu entries, the W
 
 ## Security
 
-Everything runs locally; the only network call is the optional daily update check. The installer is not code-signed. It needs no admin rights, except for the optional Windows 11 menu step, which asks once to add one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
+Everything runs locally; the only network calls are the optional daily update check and the download you start by clicking the update line. The installer is not code-signed. It needs no admin rights, except for the optional Windows 11 menu step, which asks once to add one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
 
 ## Known limits
 
