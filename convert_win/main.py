@@ -51,6 +51,11 @@ def cli(argv):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    # before the log: the uninstaller runs --uninstall-menu elevated, which must not write or prune in a user folder
+    if argv and argv[0] in ("--install-menu", "--uninstall-menu"):
+        from . import shell_integration
+        (shell_integration.install if argv[0] == "--install-menu" else shell_integration.uninstall)()
+        return 0
     settings.setup_logging()
     if argv and argv[0] == "--cli":
         return cli(argv[1:])
@@ -61,10 +66,6 @@ def main(argv=None):
         _attach_console()
         from .version import CONVERT_VERSION
         print(f"Convert {CONVERT_VERSION}" if argv[0] == "--version" else USAGE)
-        return 0
-    if argv and argv[0] in ("--install-menu", "--uninstall-menu"):
-        from . import shell_integration
-        (shell_integration.install if argv[0] == "--install-menu" else shell_integration.uninstall)()
         return 0
     if argv and argv[0].startswith("--"):  # a typo must not open the window or be dropped silently
         _attach_console()

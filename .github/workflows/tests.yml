@@ -11,8 +11,8 @@ jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -30,6 +30,15 @@ jobs:
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'ffmpeg is not installed: the video tests would be skipped or fail' }
           ffmpeg -version *> $null
           if ($LASTEXITCODE -ne 0) { throw 'ffmpeg does not run' }
+      - name: Install Inno Setup if the runner has none (the installer tests need it)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          for ($i = 1; $i -le 4 -and -not (Test-Path $iscc); $i++) {
+            choco install innosetup -y --no-progress
+            if (-not (Test-Path $iscc)) { Start-Sleep -Seconds (15 * $i) }
+          }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup is not installed: the installer tests would be skipped' }
       - name: Install the pinned dependencies
         run: pip install -r requirements.txt
       - name: Run every suite

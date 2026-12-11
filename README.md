@@ -43,12 +43,12 @@ Right-click one or more files, **Convert**, then **Convert to ...**. The file is
 
 ## Install
 
-1. Download `Convert-Setup-vX.Y.Z.exe` from the [latest release](https://github.com/TheCreator0169/convert/releases/latest) and run it. No admin rights are needed, except for the optional Windows 11 step.
-2. Windows 11: leave **Show Convert in the Windows 11 right-click menu** ticked and **accept the one administrator (UAC) prompt** within about 2 minutes (otherwise the option is skipped). It registers a small signed package and adds its certificate to the Trusted People store. What is trusted and how to remove it: [SECURITY.md](SECURITY.md).
+1. Download `Convert-Setup-vX.Y.Z.exe` from the [latest release](https://github.com/TheCreator0169/convert/releases/latest) and run it. It asks for **one administrator (UAC) prompt**: Convert is installed in `Program Files`, where only an administrator can change it. Updating from v0.2.11 or earlier removes the old copy and keeps your settings.
+2. Windows 11: leave **Show Convert in the Windows 11 right-click menu** ticked. It registers a small signed package and adds its certificate to the Trusted People store. What is trusted and how to remove it: [SECURITY.md](SECURITY.md).
 3. Right-click any file and choose **Convert**.
 
 - Windows 11 puts **Convert** in the **Applications extensions** submenu first. To get it in the main menu: right-click a file, **Customize menu** (*Personnaliser le menu*) at the bottom, **App extensions** (*Extensions d'application*), switch **Convert** on. Seen on build 26300; the wording may differ.
-- Declined the prompt or unticked the option? **Convert** stays under **Show more options** and opens the window.
+- Unticked the option? **Convert** stays under **Show more options** and opens the window.
 - Windows warns "protected your PC"? Click **More info**, then **Run anyway**. The installer is not signed.
 - Audio and video need ffmpeg. When it is missing, the installer offers to install it with winget (you can untick it); by hand: `winget install Gyan.FFmpeg`. Everything else works without it.
 
@@ -60,11 +60,11 @@ Theme: right-click the version label at the bottom of the window and choose Syst
 
 ## Uninstall
 
-Windows Settings, Apps, Convert. It removes the program, the menu entries, the Windows 11 package and its certificate (one more administrator prompt), and asks whether to keep your settings.
+Windows Settings, Apps, Convert (an administrator prompt). It removes the program, the menu entries, the Windows 11 package and its certificate, and asks whether to keep your settings.
 
 ## Security
 
-Everything runs locally; the only network calls are the optional daily update check the download you start by clicking the update line, and winget fetching ffmpeg if you leave that box ticked in the installer. The installer is not code-signed. It needs no admin rights, except for the optional Windows 11 menu step, which asks once to add one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
+Everything runs locally; the only network calls are the optional daily update check the download you start by clicking the update line, and winget fetching ffmpeg if you leave that box ticked in the installer. The installer is not code-signed. It needs administrator rights to install into `Program Files`; Convert itself never runs as administrator. The optional Windows 11 menu step adds one self-signed certificate (`CN=TheCreator0169`) to the machine's Trusted People store; its private key is deleted when the release is built. Full list of what is installed, trusted and removed, and how to report a problem: [SECURITY.md](SECURITY.md).
 
 ## Known limits
 

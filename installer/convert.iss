@@ -13,9 +13,14 @@ VersionInfoVersion={#AppVersion}
 VersionInfoCopyright=Copyright (c) 2026 TheCreator0169. MIT License.
 VersionInfoProductName=Convert
 VersionInfoDescription=Convert for Windows setup
-DefaultDirName={localappdata}\Programs\Convert
+; Program Files, admin only: setup and uninstall run scripts elevated, so no program running as the user may rewrite them.
+; Never add PrivilegesRequiredOverridesAllowed: a per-user install would bring that back.
+DefaultDirName={commonpf64}\Convert
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+PrivilegesRequired=admin
+; HKCU and user folders are only reached as the original user (runasoriginaluser, ExecAsOriginalUser) or to clean up.
+UsedUserAreasWarning=no
 OutputDir=..\dist
 OutputBaseFilename=Convert-Setup-v{#AppVersion}
 SetupIconFile=..\assets\convert.ico
@@ -40,8 +45,8 @@ english.FfmpegFound=ffmpeg was found: audio and video conversion is available.
 french.FfmpegFound=ffmpeg a ete trouve : la conversion audio et video est disponible.
 english.FfmpegMissing=ffmpeg was not found. Images and documents work now; audio and video need ffmpeg. To install it, open a terminal and run: winget install Gyan.FFmpeg  (then restart Convert).
 french.FfmpegMissing=ffmpeg est introuvable. Les images et les documents fonctionnent; l'audio et la video demandent ffmpeg. Pour l'installer, ouvrez un terminal et lancez : winget install Gyan.FFmpeg  (puis relancez Convert).
-english.Win11Menu=Show Convert in the Windows 11 right-click menu (adds a certificate for your account only)
-french.Win11Menu=Afficher Convert dans le menu clic droit de Windows 11 (ajoute un certificat pour votre compte seulement)
+english.Win11Menu=Show Convert in the Windows 11 right-click menu (adds a certificate to this PC)
+french.Win11Menu=Afficher Convert dans le menu clic droit de Windows 11 (ajoute un certificat a ce PC)
 english.FfmpegTitle=ffmpeg
 french.FfmpegTitle=ffmpeg
 english.FfmpegWhy=Needed for audio and video.
@@ -69,37 +74,33 @@ Source: "..\dist\Convert\*"; DestDir: "{app}"; Excludes: "\win11\*,\ConvertMenu.
 Source: "..\dist\Convert\ConvertMenu.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin11
 Source: "..\dist\Convert\win11\*"; DestDir: "{app}\win11"; Flags: ignoreversion; Check: IsWin11
 Source: "..\dist\Convert\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion recursesubdirs; Check: IsWin11
+Source: "migrate.ps1"; DestDir: "{app}"; Flags: ignoreversion
 ; Convert.exe and its runtime: must stay the last [Files] entries
 #define Payload AddBackslash(SourcePath) + "..\dist\Convert"
 #include "runtime.iss"
 
 [Icons]
-Name: "{userprograms}\Convert"; Filename: "{app}\Convert.exe"
-Name: "{userdesktop}\Convert"; Filename: "{app}\Convert.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Convert"; Filename: "{app}\Convert.exe"
+Name: "{autodesktop}\Convert"; Filename: "{app}\Convert.exe"; Tasks: desktopicon
 
 [Run]
+; First, as the user: removes the per-user install of v0.2.11 and earlier. Must come before register.ps1.
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\migrate.ps1"""; Flags: runhidden runasoriginaluser
 ; Adds "Convert" to the Explorer right-click menu (HKCU only)
-Filename: "{app}\Convert.exe"; Parameters: "--install-menu"; Flags: runhidden
-; Windows 11 top-level entry: a signed sparse package. Step 1 (one UAC prompt) trusts its certificate; step 2 registers the package for this account only.
-; The elevated entries use sys, not sysnative: ShellExecute cannot see the Sysnative folder (code 3). The 32-bit PowerShell is enough to write a certificate store.
-; Declining the prompt, or a failure, leaves the classic entry working.
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\register.ps1"" -AppDir ""{app}"" -TrustOnly"; Verb: "runas"; Flags: runhidden shellexec waituntilterminated; Tasks: win11menu; Check: Win11Ready
-Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\register.ps1"" -AppDir ""{app}"""; Flags: runhidden; Tasks: win11menu; Check: Win11Ready
-Filename: "{app}\Convert.exe"; Description: "{cm:OpenConvert}"; Flags: postinstall nowait skipifsilent
-
-[Registry]
-; Remembers that setup trusted the certificate, so uninstall asks for the administrator prompt only then
-Root: HKCU; Subkey: "Software\Convert"; ValueType: dword; ValueName: "Win11Trust"; ValueData: 1; Flags: uninsdeletekey; Tasks: win11menu; Check: IsWin11
+Filename: "{app}\Convert.exe"; Parameters: "--install-menu"; Flags: runhidden runasoriginaluser
+; Windows 11 top-level entry: a signed sparse package. Step 1 (setup is already elevated) trusts its certificate; step 2 registers the package for this account only.
+; A failure leaves the classic entry working.
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\register.ps1"" -AppDir ""{app}"" -TrustOnly"; Flags: runhidden; Tasks: win11menu; Check: Win11Ready
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\register.ps1"" -AppDir ""{app}"""; Flags: runhidden runasoriginaluser; Tasks: win11menu; Check: Win11Ready
+Filename: "{app}\Convert.exe"; Description: "{cm:OpenConvert}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
+; The uninstaller is elevated: same account, unless another administrator typed their password (see docs\known-issues.md).
 Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\unregister.ps1"""; Flags: runhidden; RunOnceId: "RemoveWin11Menu"; Check: Win11Installed
-; One UAC prompt to remove the certificate, only when setup added it
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\unregister.ps1"" -CertOnly"; Verb: "runas"; Flags: runhidden shellexec waituntilterminated; RunOnceId: "RemoveWin11Cert"; Check: Win11TrustAdded
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\win11\unregister.ps1"" -CertOnly"; Flags: runhidden; RunOnceId: "RemoveWin11Cert"; Check: Win11Installed
 Filename: "{app}\Convert.exe"; Parameters: "--uninstall-menu"; Flags: runhidden; RunOnceId: "RemoveMenu"
-
-[UninstallDelete]
-; Logs are not user data: remove them. Settings (%APPDATA%\Convert) are handled by the question below.
-Type: filesandordirs; Name: "{localappdata}\Convert"
+; Logs are not user data: remove them (rmdir does not follow a junction). Settings (%APPDATA%\Convert) are asked below.
+Filename: "{cmd}"; Parameters: "/d /c rmdir /s /q ""{localappdata}\Convert"""; Flags: runhidden; RunOnceId: "RemoveLogs"
 
 [Code]
 { The app holds the mutex "Local\Convert-GUI-<login>" (convert_win\ui.py claim_first). Setup and the app share the session namespace,
@@ -154,11 +155,6 @@ begin
   Result := FileExists(ExpandConstant('{app}\win11\unregister.ps1'));
 end;
 
-function Win11TrustAdded(): Boolean;
-begin
-  Result := RegValueExists(HKCU, 'Software\Convert', 'Win11Trust');
-end;
-
 { ffmpeg is not bundled. When it is missing and winget is there, one page offers to install it (ticked, the user may untick). }
 var
   FfmpegPage: TInputOptionWizardPage;
@@ -187,6 +183,8 @@ begin
     CustomMessage('FfmpegNotFound'), False, False);
   FfmpegPage.Add(CustomMessage('FfmpegInstall'));
   FfmpegPage.Values[0] := True;
+  { moving from the per-user install: setup does not remember its tasks, so keep the desktop shortcut the user had }
+  if FileExists(ExpandConstant('{userdesktop}\Convert.lnk')) then WizardSelectTasks('desktopicon');
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -204,14 +202,14 @@ begin
   begin
     Script := ExpandConstant('{app}\win11\unregister.ps1');
     if FileExists(Script) then
-      Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+      ExecAsOriginalUser(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
         '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   { never in a silent run: nobody saw the box. A failure shows on the last page, with the command to type. }
   if (CurStep = ssPostInstall) and not WizardSilent and OfferFfmpeg() and FfmpegPage.Values[0] then
   begin
     WizardForm.StatusLabel.Caption := CustomMessage('FfmpegInstalling');
-    Exec(WingetExe(), 'install -e --id Gyan.FFmpeg --source winget --accept-package-agreements --accept-source-agreements',
+    ExecAsOriginalUser(WingetExe(), 'install -e --id Gyan.FFmpeg --source winget --accept-package-agreements --accept-source-agreements',
       '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
   end;
 end;
@@ -257,9 +255,11 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
 begin
   if CurUninstallStep = usPostUninstall then RemoveMenuVerbs;
   if (CurUninstallStep = usPostUninstall) and DirExists(ExpandConstant('{userappdata}\Convert')) then
     if SuppressibleMsgBox(CustomMessage('DeleteSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then  { silent: keep the settings }
-      DelTree(ExpandConstant('{userappdata}\Convert'), True, True, True);
+      Exec(ExpandConstant('{cmd}'), ExpandConstant('/d /c rmdir /s /q "{userappdata}\Convert"'), '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
