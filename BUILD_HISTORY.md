@@ -344,3 +344,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - A stopped setup leaves the app working: the runtime is in `_internal-0.2.11`, Convert.exe is replaced last.
 - Tests in source mode: 589, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: install of this setup over an older version, the Windows 11 menu after it.
+
+## v0.2.12 (2026-12-11)
+
+- Built with `build.ps1 v0.2.12` from commit `6809937`. Not published.
+- Convert.exe sha256 `920c95bd4327e058247d97d8d7b7c5f50025f1dcc4b9eccd03f456a55df370f2`.
+- Convert-Setup-v0.2.12.exe sha256 `72a7e0d06b299bbacd8b0a4c08867554c8ccc181c33ecc32973efa013034b21d`.
+- Installs to Program Files with an administrator prompt and removes the per-user install. PDF to DOCX, MP4 under 25 MB, CSV and JSON, JPEG XL.
+- Tests in source mode: 609, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: the elevated install, the migration from v0.2.11, uninstall, the Explorer menu on CSV and JSON, CI.
