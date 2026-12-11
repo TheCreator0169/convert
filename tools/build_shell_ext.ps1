@@ -49,7 +49,7 @@ $lib = Join-Path $obj 'ConvertMenu.lib'
 
 # 4. Compile (static CRT: no vcruntime dependency).
 & cl.exe /nologo /c /MT /O2 /GS /guard:cf /W4 /WX /EHsc /DUNICODE /D_UNICODE `
-    /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_WIN32_WINNT=0x0A00 "/Fo$obj\" $src
+    /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_WIN32_WINNT=0x0A00 "/Fo$obj\ConvertMenu.obj" $src  # a full file name: a trailing \ would escape the quote when the path has a space
 if ($LASTEXITCODE -ne 0) { throw "cl.exe failed (exit $LASTEXITCODE)" }
 
 # 5. Resource.
