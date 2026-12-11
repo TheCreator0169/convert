@@ -307,3 +307,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Publishing now needs `Convert-Setup-vX.Y.Z.exe.sig` as a second asset.
 - Tests in source mode: 570, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: the click in the frozen app against a real release (copies up to v0.2.6 only show the link, so first possible from v0.2.7 to v0.2.8), install of this setup.
+
+## v0.2.8 (2026-12-11)
+
+- Built with `build.ps1 v0.2.8` from commit `2232372`. Not published.
+- Convert.exe sha256 `128fcba604417191ce7e12952f2983064dcad9e8342ad2d84adee4aa07d5c19a`.
+- Convert-Setup-v0.2.8.exe sha256 `e7d8645d57112ff6101b33e2daf92e68f12ff957d482f819dfb015688970c6b2`.
+- Added: when ffmpeg is missing and winget exists, one installer page offers to install it (box ticked; never in a silent run; `/ffmpegpage=1` shows it anyway). Convert also looks for tools in the WinGet Links folder, so a fresh install is found without signing in again.
+- Tests in source mode: 571, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: the page on screen, a real ffmpeg install from it, the update click from v0.2.7.
