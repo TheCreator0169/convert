@@ -12,6 +12,7 @@ static const wchar_t* const kExts[] = {
     L".avif",
     L".bmp",
     L".cbz",
+    L".csv",
     L".doc",
     L".docx",
     L".epub",
@@ -26,6 +27,8 @@ static const wchar_t* const kExts[] = {
     L".jp2",
     L".jpeg",
     L".jpg",
+    L".json",
+    L".jxl",
     L".m4a",
     L".m4v",
     L".markdown",
@@ -71,6 +74,7 @@ static const unsigned char kExtTypes[] = {
     kQuickImage,
     kQuickImage,
     kQuickPdf,
+    kQuickTable,
     kQuickDoc,
     kQuickDoc,
     kQuickPdf,
@@ -84,6 +88,8 @@ static const unsigned char kExtTypes[] = {
     kQuickImage,
     kQuickImage,
     kQuickImage,
+    kQuickImage,
+    kQuickTable,
     kQuickImage,
     kQuickAudio,
     kQuickVideo,
@@ -118,4 +124,4 @@ static const unsigned char kExtTypes[] = {
     kQuickVideo,
     kQuickAudio,
 };
-static const size_t kExtCount = 56;
+static const size_t kExtCount = 59;

@@ -1,4 +1,6 @@
 """Images through Pillow (HEIC and AVIF through plugins). Multi-frame input is kept for PDF, TIFF, GIF and WebP."""
+import shutil
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -7,7 +9,7 @@ import pillow_avif  # noqa: F401  registers AVIF
 from pillow_heif import register_heif_opener
 
 from .formats import MERGE
-from .process import Cancelled
+from .process import Cancelled, find_tool, run
 
 register_heif_opener()
 
@@ -35,9 +37,43 @@ def _svg(src):
     return Image.frombytes("RGBa", (pix.width, pix.height), pix.samples).convert("RGBA")
 
 
+def _ffmpeg_jxl(args, cancel=None):
+    """Pillow has no JPEG XL: ffmpeg translates it from and to PNG, on copies in a temp folder (ffmpeg reads "%d" in a name)."""
+    ffmpeg = find_tool("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("JPEG XL needs ffmpeg: install it (winget install Gyan.FFmpeg) and restart Convert")
+    rc, _, err = run([ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", *args], cancel,
+                     timeout=None if cancel else 120)
+    if rc:
+        raise RuntimeError(f"ffmpeg could not handle JPEG XL: {err.strip().splitlines()[-1] if err.strip() else rc}")
+
+
+def _open_jxl(src):
+    with tempfile.TemporaryDirectory(prefix="convert-jxl-") as d:
+        copy = Path(d) / "in.jxl"
+        shutil.copyfile(src, copy)
+        # two frames at most: a second one only says "animated", and the caller then keeps the original
+        _ffmpeg_jxl(["-max_pixels", str(MAX_IMAGE_PIXELS), "-i", str(copy), "-frames:v", "2", str(Path(d) / "%d.png")])
+        im = Image.open(Path(d) / "1.png")
+        im.load()
+        im.info["animated_jxl"] = (Path(d) / "2.png").exists()
+    return im
+
+
+def _save_jxl(image, dst, quality, cancel):
+    with tempfile.TemporaryDirectory(prefix="convert-jxl-") as d:
+        png, out = Path(d) / "in.png", Path(d) / "out.jxl"
+        image.save(png, "PNG", icc_profile=image.info.get("icc_profile"))
+        distance = max(0.1, (100 - quality) * 0.09 + 0.1)  # libjxl's own quality scale: 90 is "visually lossless"
+        _ffmpeg_jxl(["-i", str(png), "-frames:v", "1", "-c:v", "libjxl", "-distance", f"{distance:.2f}", str(out)], cancel)
+        shutil.copyfile(out, dst)
+
+
 def _open(src):
     if str(src).lower().endswith(".svg"):
         return _svg(src)
+    if str(src).lower().endswith(".jxl"):
+        return _open_jxl(src)
     try:
         im = Image.open(src)
     except Image.DecompressionBombError as e:
@@ -65,7 +101,7 @@ def _prep(im, fmt, opts):
 def still_count(src, fmt):
     """Images in a multi-image HEIC for a single-image target (one output each); 1 for everything else.
     Header only, before anything is written. Refused above MAX_FRAMES or the total pixel budget."""
-    if fmt.id in MULTI or str(src).lower().endswith(".svg"):
+    if fmt.id in MULTI or str(src).lower().endswith((".svg", ".jxl")):
         return 1
     try:
         im = Image.open(src)
@@ -177,6 +213,7 @@ def convert(src, dst, fmt, opts, cancel=None):
             durations.append(im.info.get("duration", 100))
             frames.append(_prep(ImageOps.exif_transpose(im), fmt, opts))
         loop = im.info.get("loop", 0)
+        animated = im.info.get("animated_jxl")
     kw = _save_kw(fmt, opts, exif, icc)
     if fmt.id == "ico":  # square, with the usual sizes that the picture can fill
         side = max(frames[0].size)
@@ -190,7 +227,17 @@ def convert(src, dst, fmt, opts, cancel=None):
             kw.update(duration=durations, loop=loop)
     if cancel is not None and cancel.is_set():
         raise Cancelled()
-    frames[0].save(dst, PIL_NAME[fmt.id], **kw)
+    lost = []
+    if fmt.id == "jxl":
+        _save_jxl(frames[0], dst, opts["quality"], cancel)
+        if len(exif):
+            lost.append("the camera data (EXIF) was not carried over")
+    else:
+        frames[0].save(dst, PIL_NAME[fmt.id], **kw)
+    if str(src).lower().endswith(".jxl"):
+        lost.append("camera data in a JPEG XL file is not carried over")
+        if animated:
+            lost.append("only the first frame of the animation was converted")
     if total > take:
-        return f"only the first frame of {total} was converted"
-    return None
+        lost.append(f"only the first frame of {total} was converted")
+    return "; ".join(lost) or None

@@ -12,6 +12,8 @@ HW = {"h264": ("h264_nvenc", "h264_qsv", "h264_amf"), "hevc": ("hevc_nvenc", "he
 SOFT = {"h264": "libx264", "hevc": "libx265", "libvpx-vp9": "libvpx-vp9"}
 SUB_CODEC = {"mp4": "mov_text", "mov": "mov_text", "webm": "webvtt"}  # mkv keeps the stream as it is
 BITMAP_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}  # pictures, cannot become text
+FIT_BYTES = 25_000_000  # the "MP4 (25 MB max)" target: what mail and chat services usually accept
+FIT_AUDIO_K = 96
 
 
 @lru_cache(maxsize=1)
@@ -149,6 +151,48 @@ def _subtitles(ffmpeg, src, dst, kind, cancel):
     return warn
 
 
+def fit_bitrate(seconds, audio_k):
+    """Video kbit/s that keeps `seconds` of video under FIT_BYTES, with 7 % left for the container and overshoot."""
+    kbps = int(FIT_BYTES * 8 * 0.93 / seconds / 1000) - audio_k
+    if kbps < 100:
+        raise RuntimeError(f"this video is too long to fit in {FIT_BYTES // 1_000_000} MB")
+    return kbps
+
+
+def _fit(ffmpeg, src, dst, opts, cancel):
+    """H.264 at the bitrate its length allows. The result is checked: one retry lower, then it is an error."""
+    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    seconds = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
+    if seconds <= 0:
+        raise RuntimeError("the length of this video cannot be read")
+    n_audio, subs = _probe(ffmpeg, src)
+    audio = opts["keep_audio"] and n_audio > 0
+    if audio and opts["audio_track"] > n_audio:
+        raise RuntimeError(f"audio track {opts['audio_track']} not found: the file has {n_audio}")
+    kbps = fit_bitrate(seconds, FIT_AUDIO_K if audio else 0)
+    for rate in (kbps, int(kbps * 0.8)):
+        # fewer bits look better on a smaller picture
+        auto = 360 if rate < 400 else 480 if rate < 1000 else 720 if rate < 2500 else 0
+        height = min(h for h in (auto, opts["height"]) if h) if auto or opts["height"] else 0
+        args = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", src, "-map", "0:v:0",
+                "-c:v", "libx264", "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{rate}k", "-pix_fmt", "yuv420p"]
+        args += ["-vf", f"scale=-2:'trunc(min(ih,{height})/2)*2'" if height else "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+        if opts["fps"]:
+            args += ["-r", str(opts["fps"])]
+        args += ["-map", f"0:a:{opts['audio_track'] - 1}", "-c:a", "aac", "-b:a", f"{FIT_AUDIO_K}k"] if audio else ["-an"]
+        rc, _, err = run(args + ["-movflags", "+faststart", dst], cancel)
+        if rc:
+            raise RuntimeError(f"ffmpeg failed: {err.strip().splitlines()[-1] if err.strip() else rc}")
+        if os.path.getsize(dst) <= FIT_BYTES:
+            break
+    else:
+        raise RuntimeError(f"could not get under {FIT_BYTES // 1_000_000} MB")
+    dropped = (["only one audio track was kept"] if audio and n_audio > 1 else []) + (["subtitles were dropped"] if subs else [])
+    # always a warning: the original has more quality and must not go to the Recycle Bin
+    return "; ".join([f"compressed to fit {FIT_BYTES // 1_000_000} MB", *dropped])
+
+
 def convert(src, dst, kind, fmt, opts, cancel=None):
     """Returns a warning string when audio tracks or subtitles were left out, else None."""
     ffmpeg = find_tool("ffmpeg")
@@ -160,6 +204,8 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
                 raise RuntimeError("this is a playlist, not a media file")
     if fmt.ext in ("srt", "vtt", "ass"):
         return _subtitles(ffmpeg, src, dst, kind, cancel)
+    if fmt.id == "mp4-25mb":
+        return _fit(ffmpeg, src, dst, opts, cancel)
     n_audio, subs = _probe(ffmpeg, src)
     video = kind == "video" and fmt.id != "gif"
     uses_audio = kind == "audio" or (video and opts["keep_audio"])

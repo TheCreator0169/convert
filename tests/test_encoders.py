@@ -10,7 +10,7 @@ from convert_win.process import find_tool, run
 FFMPEG = find_tool("ffmpeg")
 AUDIO_CODEC = {"mp3": "mp3", "m4a": "aac", "wav": "pcm_s16le", "aiff": "pcm_s16be", "flac": "flac", "alac": "alac",
                "opus": "opus", "ogg": "vorbis", "wma": "wmav2", "ac3": "ac3", "wv": "wavpack", "mp2": "mp2"}
-VIDEO_CODEC = {"mp4": "h264", "mp4-hevc": "hevc", "mp4-av1": "av1", "mov": "prores", "webm": "vp9", "mkv": "h264"}
+VIDEO_CODEC = {"mp4": "h264", "mp4-hevc": "hevc", "mp4-av1": "av1", "mp4-25mb": "h264", "mov": "prores", "webm": "vp9", "mkv": "h264"}
 
 
 @unittest.skipUnless(FFMPEG, "ffmpeg not installed")

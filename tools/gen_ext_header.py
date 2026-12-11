@@ -16,7 +16,7 @@ OUT = ROOT / "shell_ext" / "exts.h"
 QUICK_OUT = ROOT / "shell_ext" / "quick.h"
 
 # Order of the QuickType enum and of the generated tables. Must match the C++ side.
-TYPES = ("audio", "video", "image", "doc", "pdf", "sub")
+TYPES = ("audio", "video", "image", "doc", "pdf", "sub", "table")
 ID_RE = re.compile(r"^[a-z0-9-]+$")
 TEXT_RE = re.compile(r"^[\x20-\x7e]+$")  # printable ASCII
 

@@ -36,7 +36,7 @@ LABEL = {"bitrate": "Bitrate (kbps)", "sample_rate": "Sample rate (Hz)", "channe
          "dpi": "Resolution (dpi)", "audio_track": "Audio track", "subtitles": "Keep subtitles"}
 ZERO = {"sample_rate": "Keep", "channels": "Keep", "height": "Keep", "fps": "Keep", "max_size": "Keep",
         "bitrate": "", "width": ""}
-SUPPORTED = ("audio", "video", "image", "doc", "pdf", "sub")
+SUPPORTED = ("audio", "video", "image", "doc", "pdf", "sub", "table")
 
 
 class MessageLabel(QLabel):

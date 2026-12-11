@@ -38,13 +38,14 @@ def main(exe):
     Image.new("RGB", (32, 32), (30, 30, 200)).save(work / "scan.jp2")
     with zipfile.ZipFile(work / "comic.cbz", "w") as z:
         z.write(work / "pic.png", "1.png")
+    (work / "list.csv").write_text("a;b\n1;2\n", "utf-8")
     jobs = [("png", "art.svg"), ("png", "scan.jp2"), ("ico", "pic.png"), ("pdf", "comic.cbz"), ("webp", "pic.png"), ("pdf", "note.txt"), ("docx", "page.md"), ("pdf", "rapport.docx"), ("png", "in.pdf"),
-            ("txt", "in.pdf")]
+            ("txt", "in.pdf"), ("docx", "in.pdf"), ("json", "list.csv")]
     if ffmpeg:
         subprocess.run([str(ffmpeg), "-v", "error", "-f", "lavfi", "-i", "testsrc=s=96x64:d=1", "-f", "lavfi", "-i", "sine=d=1",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(work / "clip.mp4")], check=True)
         (work / "sub.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nsalut\n", "utf-8")
-        jobs += [("mp3", "clip.mp4"), ("mkv", "clip.mp4"), ("gif", "clip.mp4"), ("vtt", "sub.srt")]
+        jobs += [("mp3", "clip.mp4"), ("mkv", "clip.mp4"), ("gif", "clip.mp4"), ("vtt", "sub.srt"), ("mp4-25mb", "clip.mp4"), ("jxl", "pic.png")]
     else:
         print("smoke: ffmpeg not found, audio and video skipped")
 

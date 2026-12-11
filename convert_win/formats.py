@@ -6,10 +6,11 @@ from pathlib import Path
 INPUTS = {
     "audio": "mp3 m4a aac wav aiff aif flac opus ogg oga wma ac3 wv mp2",
     "video": "mp4 mov webm mkv avi m4v wmv flv mpg mpeg 3gp",
-    "image": "jpg jpeg png heic heif avif webp tif tiff gif bmp svg ico psd tga jp2",
+    "image": "jpg jpeg png heic heif avif webp tif tiff gif bmp svg ico psd tga jp2 jxl",
     "doc": "txt md markdown html htm rtf doc docx odt",
     "pdf": "pdf epub cbz",
     "sub": "srt vtt ass",
+    "table": "csv json",
 }
 EXT_TYPE = {e: t for t, exts in INPUTS.items() for e in exts.split()}
 
@@ -34,36 +35,41 @@ OUTPUTS = {
         ("ogg", "OGG Vorbis", "ogg", "libvorbis"), ("wma", "WMA", "wma", "wmav2"),
         ("ac3", "AC3", "ac3", "ac3"), ("wv", "WavPack", "wv", "wavpack"), ("mp2", "MP2", "mp2", "mp2")),
     "video": _f("video",
-        ("mp4", "MP4 (H.264)", "mp4", "h264"), ("mp4-hevc", "MP4 (HEVC)", "mp4", "hevc"),
+        ("mp4", "MP4 (H.264)", "mp4", "h264"), ("mp4-25mb", "MP4 (25 MB max)", "mp4", "h264"),
+        ("mp4-hevc", "MP4 (HEVC)", "mp4", "hevc"),
         ("mp4-av1", "MP4 (AV1)", "mp4", "av1"), ("mov", "MOV (ProRes 422)", "mov", "prores_ks"),
         ("webm", "WebM (VP9)", "webm", "libvpx-vp9"), ("mkv", "MKV (H.264)", "mkv", "h264"),
         ("gif", "Animated GIF", "gif", "gif"), ("srt", "Subtitles (SRT)", "srt")),
     "image": _f("image",
         ("jpg", "JPEG", "jpg"), ("png", "PNG", "png"), ("heic", "HEIC", "heic"), ("avif", "AVIF", "avif"),
         ("webp", "WebP", "webp"), ("tiff", "TIFF", "tiff"), ("gif", "GIF", "gif"), ("bmp", "BMP", "bmp"),
-        ("pdf", "PDF", "pdf"), ("ico", "ICO (icon)", "ico")),
+        ("pdf", "PDF", "pdf"), ("ico", "ICO (icon)", "ico"), ("jxl", "JPEG XL", "jxl")),
     "doc": _f("doc",
         ("pdf", "PDF", "pdf"), ("docx", "DOCX", "docx"), ("odt", "ODT", "odt"), ("rtf", "RTF", "rtf"),
         ("txt", "Plain text", "txt"), ("html", "HTML", "html")),
     "pdf": _f("pdf", ("pdf", "PDF", "pdf"), ("png", "PNG (one per page)", "png"), ("jpg", "JPEG (one per page)", "jpg"),
-        ("txt", "Plain text", "txt")),
+        ("docx", "DOCX (text only)", "docx"), ("txt", "Plain text", "txt")),
     "sub": _f("sub", ("srt", "SRT", "srt"), ("vtt", "WebVTT", "vtt"), ("ass", "ASS", "ass")),
+    "table": _f("table", ("csv", "CSV", "csv"), ("json", "JSON", "json")),
 }
 # every file of the list into one PDF: not a per-file format, so not in OUTPUTS
 MERGE = Fmt("merge", "PDF (all in one file)", "pdf")
 
 # the short lists shown in the Explorer flyout (a subset of OUTPUTS, in the order shown)
 QUICK = {"image": ("jpg", "png", "webp", "pdf"), "audio": ("mp3", "m4a", "wav", "flac"),
-         "video": ("mp4", "webm", "gif", "mp3"), "doc": ("pdf", "docx", "txt"), "pdf": ("pdf", "png", "jpg", "txt"), "sub": ("srt", "vtt")}
+         "video": ("mp4", "webm", "gif", "mp3"), "doc": ("pdf", "docx", "txt"), "pdf": ("pdf", "png", "jpg", "txt"), "sub": ("srt", "vtt"),
+         "table": ("csv", "json")}
 
 DEFAULTS = {
     "audio": {"bitrate": 192, "sample_rate": 0, "channels": 0, "bit_depth": 16, "audio_track": 1},
     "video": {"video_quality": "medium", "height": 0, "fps": 0, "keep_audio": True, "audio_track": 1, "subtitles": False,
               "hw": True},
     "gif": {"width": 480, "fps": 12},
+    "fit": {"height": 0, "fps": 0, "keep_audio": True, "audio_track": 1},  # MP4 (25 MB max): the quality is computed
     "image": {"quality": 90, "max_size": 0},
     "doc": {"page": "A4"},
     "sub": {},
+    "table": {},
     "pdf": {"dpi": 150},
 }
 
@@ -125,6 +131,8 @@ def quick_fmt(type_, fmt_id):
 def option_key(kind, fmt_id):
     if kind == "video" and fmt_id in ("gif", "srt"):
         return "gif" if fmt_id == "gif" else "sub"
+    if kind == "video" and fmt_id == "mp4-25mb":
+        return "fit"
     return kind
 
 

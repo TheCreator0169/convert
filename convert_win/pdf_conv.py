@@ -1,4 +1,5 @@
-"""PDF, EPUB and CBZ to PDF, PNG/JPEG (one file per page) or plain text, with PyMuPDF."""
+"""PDF, EPUB and CBZ to PDF, PNG/JPEG (one file per page), plain text or a text-only DOCX, with PyMuPDF."""
+import re
 import zipfile
 from pathlib import Path
 
@@ -44,6 +45,23 @@ def merge(sources, dst, page_of, cancel=None):
         out.save(dst, garbage=3, deflate=True)
 
 
+def _docx(doc, dst, cancel):
+    """The text of each page, one paragraph per block, a page break between pages."""
+    import docx
+
+    out = docx.Document()
+    for n, page in enumerate(doc):
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        if n:
+            out.add_page_break()
+        for block in page.get_text("blocks"):
+            if block[6] == 0:  # 0 is text, 1 a picture
+                text = re.sub("[\x00-\x08\x0b-\x1f\ud800-\udfff\ufffe\uffff]", "", block[4])  # not allowed in XML
+                out.add_paragraph(" ".join(text.split()))
+    out.save(dst)
+
+
 def convert(src, fmt, opts, cancel=None):
     """Returns (files written, warning or None); removes partial output on any failure."""
     outs, warn = [], None
@@ -57,7 +75,7 @@ def convert(src, fmt, opts, cancel=None):
                 dst = unique_path(src, "pdf")
                 outs.append(dst)
                 dst.write_bytes(doc.convert_to_pdf())
-            elif fmt.id == "txt":
+            elif fmt.id in ("txt", "docx"):
                 texts = []
                 for page in doc:
                     if cancel is not None and cancel.is_set():
@@ -68,9 +86,13 @@ def convert(src, fmt, opts, cancel=None):
                     raise RuntimeError("no text found (scanned PDF?)")
                 if empty:
                     warn = f"{empty} of {len(texts)} page(s) had no text (scanned or blank)"
-                dst = unique_path(src, "txt")
+                dst = unique_path(src, fmt.ext)
                 outs.append(dst)
-                dst.write_text("\n\n".join(texts), "utf-8")
+                if fmt.id == "txt":
+                    dst.write_text("\n\n".join(texts), "utf-8")
+                else:
+                    _docx(doc, dst, cancel)
+                    warn = "; ".join(filter(None, ["text only: pictures and layout were not carried over", warn]))
             else:
                 if doc.page_count > MAX_PAGES:
                     raise RuntimeError(f"{doc.page_count} pages: more than the {MAX_PAGES} page limit for images")

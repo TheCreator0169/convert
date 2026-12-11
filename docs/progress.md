@@ -5,7 +5,9 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.11 in progress (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, not published.
+**v0.2.11 in progress (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, PUBLISHED 2026-12-11 (release v0.2.11, `3f8f949`, CI green: 589 tests, 10 skipped, download and signature checked with the app's code).
+
+**v0.2.12 in progress (2026-12-11), not published:** install to `Program Files` with an admin prompt (`installer\migrate.ps1` removes the per-user copy), CI actions on Node 24 with Inno Setup installed there, and lot 2 of conversions (PDF to DOCX, MP4 under 25 MB, CSV and JSON, JPEG XL). Real admin install, migration and uninstall not tried. Standard accounts without an admin password can no longer install.
 
 **v0.2.10 in progress (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass. Committed `bced727`, built from `e1e98f7`, PUBLISHED 2026-12-11 (release v0.2.10, `6e839bb`, CI green, download and signature checked with the app's code).
 

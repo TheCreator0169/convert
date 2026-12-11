@@ -14,11 +14,12 @@ The result goes **next to the original** and nothing is overwritten. Convert man
 | Input type | Output formats |
 |---|---|
 | 🎵 Audio | MP3, M4A, WAV, AIFF, FLAC, ALAC, Opus, OGG, WMA, AC3, WavPack, MP2 |
-| 🎬 Video | MP4 (H.264, HEVC, AV1), MOV, WebM, MKV, GIF, any audio format, or its subtitles (SRT) |
-| 🖼️ Images | JPEG, PNG, HEIC, AVIF, WebP, TIFF, GIF, BMP, PDF, ICO (also reads SVG, ICO, PSD, TGA, JPEG 2000) |
+| 🎬 Video | MP4 (H.264, HEVC, AV1, or compressed to 25 MB), MOV, WebM, MKV, GIF, any audio format, or its subtitles (SRT) |
+| 🖼️ Images | JPEG, PNG, HEIC, AVIF, WebP, TIFF, GIF, BMP, PDF, ICO, JPEG XL (also reads SVG, ICO, PSD, TGA, JPEG 2000) |
 | 📄 Documents | PDF, DOCX, ODT, RTF, TXT, HTML (from TXT, MD, HTML, RTF, DOC, DOCX, ODT) |
-| 📕 PDF, EPUB, CBZ | PNG or JPEG (one per page), TXT; EPUB and CBZ also to PDF |
+| 📕 PDF, EPUB, CBZ | PNG or JPEG (one per page), TXT, DOCX (text only); EPUB and CBZ also to PDF |
 | 💬 Subtitles | SRT, WebVTT, ASS |
+| 🧮 Data | CSV and JSON, both ways |
 
 **Merge:** select several images, or several PDFs, and choose **PDF (all in one file)**. The pages follow the list order and the originals are always kept.
 
@@ -36,6 +37,7 @@ Right-click one or more files, **Convert**, then **Convert to ...**. The file is
 | 📄 Documents | PDF, DOCX, TXT |
 | 📕 PDF | PNG, JPEG, TXT (EPUB, CBZ: also PDF) |
 | 💬 Subtitles | SRT, WebVTT |
+| 🧮 CSV, JSON | JSON, CSV |
 
 - When all selected files share a format (all `.png`), that format is left out of the list. A mixed selection (for example images and documents) only offers **Open Convert...**; audio plus video counts as audio.
 - **Open Convert...** at the bottom opens the window, with every format and option above.

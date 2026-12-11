@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from . import doc_conv, ffmpeg_conv, image_conv, pdf_conv
+from . import doc_conv, ffmpeg_conv, image_conv, pdf_conv, table_conv
 from .formats import option_key, output_fmt, unique_path
 from .process import Cancelled
 
@@ -133,6 +133,8 @@ def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=
                 warn = ffmpeg_conv.convert(src, dst, kind, fmt, opts, cancel)
             elif kind == "image":
                 warn = image_conv.convert(src, dst, fmt, opts, cancel)
+            elif kind == "table":
+                warn = table_conv.convert(src, dst, fmt, opts, cancel)
             else:
                 warn = doc_conv.convert(src, dst, fmt, opts, cancel)
             if not dst.exists() or dst.stat().st_size == 0:

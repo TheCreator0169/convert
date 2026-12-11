@@ -8,8 +8,9 @@ enum QuickType : unsigned char {
     kQuickDoc,
     kQuickPdf,
     kQuickSub,
+    kQuickTable,
 };
-static const int kQuickTypeCount = 6;
+static const int kQuickTypeCount = 7;
 struct QuickFmt {
     const wchar_t* id;     // --quick argument
     const wchar_t* label;  // shown as 'Convert to <label>'
@@ -54,5 +55,10 @@ static const QuickFmt kQuickSubFmts[] = {
     {L"vtt", L"WebVTT", L"vtt"},
 };
 static const size_t kQuickSubCount = 2;
-static const QuickFmt* const kQuickLists[] = {kQuickAudioFmts, kQuickVideoFmts, kQuickImageFmts, kQuickDocFmts, kQuickPdfFmts, kQuickSubFmts};
-static const size_t kQuickCounts[] = {kQuickAudioCount, kQuickVideoCount, kQuickImageCount, kQuickDocCount, kQuickPdfCount, kQuickSubCount};
+static const QuickFmt kQuickTableFmts[] = {
+    {L"csv", L"CSV", L"csv"},
+    {L"json", L"JSON", L"json"},
+};
+static const size_t kQuickTableCount = 2;
+static const QuickFmt* const kQuickLists[] = {kQuickAudioFmts, kQuickVideoFmts, kQuickImageFmts, kQuickDocFmts, kQuickPdfFmts, kQuickSubFmts, kQuickTableFmts};
+static const size_t kQuickCounts[] = {kQuickAudioCount, kQuickVideoCount, kQuickImageCount, kQuickDocCount, kQuickPdfCount, kQuickSubCount, kQuickTableCount};

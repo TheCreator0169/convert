@@ -20,6 +20,8 @@ One entry per gotcha: symptom, cause, fix or status.
 - **Network and device paths** (v0.2.3, in progress, not built): UNC paths (`\\server\share`) have been refused since v0.1.15. v0.2.3 also refuses `\\?\` and device paths, and mapped network drives. Not built or tested on a real share yet.
 
 
+- **Lot 2 (v0.2.12 or later, not published).** PDF to DOCX is text only (no pictures, tables or layout). "MP4 (25 MB max)" is one pass of libx264: the size is checked and retried once, a video too long for 25 MB is refused; no subtitles, one audio track. CSV to JSON keeps every value as text; JSON to CSV writes commas (a French Excel may open it in one column) and does not neutralise cells that start with `=`, which a spreadsheet reads as a formula. JPEG XL needs an ffmpeg with libjxl; EXIF is not carried over (the original is kept). Convert now shows on every `.csv` and `.json` file in Explorer.
+
 ## Gotchas (keep in mind)
 
 - **The agent's own shell redirects HKCU writes into a private registry view** (2026-11-18). An install run from the Bash/PowerShell tools wrote the Explorer verbs where the user's Explorer never looked: the shell API in my process listed "Convert", `reg query` in the user's terminal said the key did not exist, and the user saw no menu entry for hours. Files are real, registry is not. **Run anything that must change the real registry (installer, `--install-menu`, `--uninstall-menu`, round-trip checks) through `run_in_terminal` and verify with a `Test-Path` typed there.** The "round trip" in `BUILD_HISTORY.md` proved the files and the installer logic, not the real registry.
