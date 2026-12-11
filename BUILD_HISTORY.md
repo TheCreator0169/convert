@@ -316,3 +316,13 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Added: when ffmpeg is missing and winget exists, one installer page offers to install it (box ticked; never in a silent run; `/ffmpegpage=1` shows it anyway). Convert also looks for tools in the WinGet Links folder, so a fresh install is found without signing in again.
 - Tests in source mode: 571, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: the page on screen, a real ffmpeg install from it, the update click from v0.2.7.
+
+## v0.2.9 (2026-12-11)
+
+- Built with `build.ps1 v0.2.9` from commit `398f9fa`. Not published.
+- Convert.exe sha256 `cc55af2c9fea23c28ac0579ab4d978f1403e10107b9643449b03d83426aa2d47`.
+- Convert-Setup-v0.2.9.exe sha256 `0fbcad6cb9c386a118d1371a36427f3aea7db6342c919daa21d6c50feb699422`.
+- Added: SVG, ICO, PSD, TGA, JPEG 2000 input; ICO output; EPUB and CBZ input; SRT/VTT/ASS subtitles (also extracted from videos); several images or PDFs into one PDF.
+- Fixed: since v0.2.4 the installer left out `_internal\assets` (logo and arrows missing in the installed app).
+- Tests in source mode: 585, 1 skipped, all pass. Frozen smoke test passed.
+- Not verified: the new menus and window entries on screen, install of this setup, a layered PSD.

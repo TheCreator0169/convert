@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.9 coded (2026-12-11): new conversions, "lot 1" approved by the user. 584 tests pass. Not committed, not built.**
+**v0.2.9 coded (2026-12-11): new conversions, "lot 1" approved by the user. 585 tests pass. Committed `398f9fa`, built, not published.**
 Plan (order; tests after each step; commit/build/publish only on the user's word):
 0. Security first: SVG/EPUB/XPS/CBZ go through MuPDF; check external file reads (by path and from memory), entity bombs, zip size cap (`_check_unzipped`). Drop a format that still reads files.
 1. Image inputs SVG, ICO, PSD (composite only), TGA, JP2; output ICO (square, sizes not above source). SVG through pymupdf, pixel cap before rendering.
