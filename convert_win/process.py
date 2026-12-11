@@ -32,12 +32,18 @@ def find_tool(name):
     return None
 
 
-def run(args, cancel=None):
-    """Run a list of args. Returns (returncode, stdout, stderr). `cancel` is a threading.Event."""
+def run(args, cancel=None, timeout=None):
+    """Run a list of args. Returns (returncode, stdout, stderr). `cancel` is a threading.Event; `timeout` (seconds, only
+    without `cancel`) kills the process and raises."""
     p = subprocess.Popen([str(a) for a in args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     if cancel is None:
-        out, err = p.communicate()
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.communicate()
+            raise RuntimeError(f"{Path(str(args[0])).stem} did not answer in {timeout:g} s") from None
     else:
         import threading
         res = []

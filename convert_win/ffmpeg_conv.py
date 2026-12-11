@@ -1,9 +1,11 @@
 """Audio and video through ffmpeg. build_args is pure so it can be tested without ffmpeg."""
+import os
 import re
 from functools import lru_cache
 
 from .process import find_tool, run
 
+PROBE_TIMEOUT = 60  # seconds, for the quick ffmpeg calls only: a conversion itself has no limit
 LOSSY = {"libmp3lame", "aac", "libopus", "libvorbis", "wmav2", "ac3", "mp2"}
 CRF = {"h264": (18, 23, 28), "hevc": (20, 26, 32), "libvpx-vp9": (24, 31, 37), "av1": (25, 32, 40)}
 HW = {"h264": ("h264_nvenc", "h264_qsv", "h264_amf"), "hevc": ("hevc_nvenc", "hevc_qsv", "hevc_amf")}
@@ -15,12 +17,15 @@ BITMAP_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}  # p
 @lru_cache(maxsize=1)
 def usable_encoders(ffmpeg):
     """Encoders ffmpeg lists; hardware ones only if a 1-frame test encode works."""
-    _, out, _ = run([ffmpeg, "-hide_banner", "-encoders"])
+    _, out, _ = run([ffmpeg, "-hide_banner", "-encoders"], timeout=PROBE_TIMEOUT)
     listed = {ln.split()[1] for ln in out.splitlines() if ln.startswith(" V") or ln.startswith(" A")}
     ok = set(listed)
     for enc in {e for es in HW.values() for e in es} & listed:
-        rc, _, _ = run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=s=256x256:d=0.1", "-frames:v", "1",
-                        "-c:v", enc, "-f", "null", "-"])
+        try:
+            rc, _, _ = run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=s=256x256:d=0.1", "-frames:v", "1",
+                            "-c:v", enc, "-f", "null", "-"], timeout=PROBE_TIMEOUT)
+        except RuntimeError:  # a hung driver: this encoder is not usable
+            rc = 1
         if rc:
             ok.discard(enc)
     return frozenset(ok)
@@ -110,7 +115,7 @@ def build_args(ffmpeg, src, dst, kind, fmt, opts, have=frozenset()):
 def _probe(ffmpeg, src):
     """(audio track count, subtitle codec names) of the input."""
     # no output file: ffmpeg lists the streams on stderr and exits 1, which is fine here
-    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src])
+    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
     audio = len(re.findall(r"^\s+Stream #0:\d+\S*: Audio:", err, re.M))
     return audio, re.findall(r"^\s+Stream #0:\d+\S*: Subtitle: (\w+)", err, re.M)
 
@@ -120,6 +125,10 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
     ffmpeg = find_tool("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg not found: install it (winget install Gyan.FFmpeg) and restart Convert")
+    if os.path.isfile(src):  # ffmpeg goes by content: a "song.mp3" playlist would pull other files into the output
+        with open(src, "rb") as f:
+            if f.read(8) == b"ffconcat":
+                raise RuntimeError("this is a playlist, not a media file")
     n_audio, subs = _probe(ffmpeg, src)
     video = kind == "video" and fmt.id != "gif"
     uses_audio = kind == "audio" or (video and opts["keep_audio"])

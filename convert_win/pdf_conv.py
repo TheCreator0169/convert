@@ -1,6 +1,4 @@
 """PDF to PNG/JPEG (one file per page) or plain text, with PyMuPDF."""
-import pymupdf
-
 from .formats import unique_path
 from .process import Cancelled
 
@@ -11,6 +9,8 @@ MAX_PIXELS = 100_000_000  # per page: about 400 MB of RGB
 
 def convert(src, fmt, opts, cancel=None):
     """Returns (files written, warning or None); removes partial output on any failure."""
+    import pymupdf  # loaded on first use: 130 ms of every start otherwise
+
     outs, warn = [], None
     try:
         with pymupdf.open(src) as doc:

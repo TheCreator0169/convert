@@ -16,6 +16,14 @@ from .process import Cancelled
 zipfile.ZipExtFile.MAX_N = 1 << 24
 
 
+class _Doc(QTextDocument):
+    """Loads data: resources only. Qt reads a local file for <body background>, CSS url() and cell backgrounds too,
+    not only for <img>: an untrusted HTML file would put that file into the output."""
+
+    def loadResource(self, kind, name):
+        return super().loadResource(kind, name) if name.scheme() == "data" else None
+
+
 def _strip_local_images(doc):
     """Drop every image that is not an inline data: URI. An <img src="file:///..."> in an untrusted HTML or Markdown
     file would otherwise pull a local file into the output (Qt's image handler reads local files by itself)."""
@@ -400,6 +408,8 @@ def _rtf_html(text):
     for m in RTF_TOKEN.finditer(text):
         word, num, hexv, sym, brace, txt = m.groups()
         if brace == "{":
+            if len(stack) >= 1000:  # real files nest a few dozen groups; each one costs a copy of the state
+                raise RuntimeError("RTF nesting too deep")
             stack.append(dict(st))
             state["star"] = False
         elif brace == "}":
@@ -497,7 +507,7 @@ def _doc_kind(path):
 
 def load(path, cancel=None):
     ext = Path(path).suffix.lower().lstrip(".")
-    doc = QTextDocument()
+    doc = _Doc()
     if ext in ("md", "markdown"):
         doc.setMarkdown(_read(path))
     elif ext in ("html", "htm"):

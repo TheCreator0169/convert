@@ -62,7 +62,7 @@ class FfmpegArgs(unittest.TestCase):
     def test_hardware_failure_retries_in_software_and_says_so(self):
         calls = []
 
-        def fake_run(a, cancel=None):
+        def fake_run(a, cancel=None, timeout=None):
             calls.append(a)
             enc = a[a.index("-c:v") + 1] if "-c:v" in a else ""
             return (1, "", "too small") if enc == "h264_nvenc" else (0, "", "")
@@ -77,7 +77,7 @@ class FfmpegArgs(unittest.TestCase):
     def test_software_failure_is_not_retried(self):
         calls = []
 
-        def fake_run(a, cancel=None):
+        def fake_run(a, cancel=None, timeout=None):
             calls.append(a)
             return (1, "", "bad input") if "-c:v" in a else (0, "", "")
 

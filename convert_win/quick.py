@@ -86,18 +86,18 @@ def run(argv):
     if "video" in kinds or n > LONG_FILES:
         notify(TITLE, f"Converting {n} file(s) to {fmt.label}")
     st = settings.load()
-    failures = []
+    failures, notes = [], []
     for f in files:
         try:
-            convert_file(f, fmt_id, st["options"], st["trash_originals"], notes=[])
+            convert_file(f, fmt_id, st["options"], st["trash_originals"], notes=notes)
         except Exception as e:  # report each file, keep going
             text = scrub(describe(e), f)
             settings.setup_logging().error("failed %s: %s", Path(f).name, text)
             failures.append(text)
     if failures:
-        notify(TITLE, f"{len(failures)} of {n} failed: {failures[0]}", error=True)
-        code = 1
+        text, code = f"{len(failures)} of {n} failed: {failures[0]}", 1
     else:
-        notify(TITLE, f"Converted {n} file(s) to {fmt.label}")
-        code = 0
+        text, code = f"Converted {n} file(s) to {fmt.label}", 0
+    # What was dropped (an audio track, subtitles...) must not be silent: there is no window to show it.
+    notify(TITLE, "\n".join([text, *notes[:1]]), error=bool(failures))
     return code

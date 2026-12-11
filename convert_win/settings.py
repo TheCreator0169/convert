@@ -32,7 +32,7 @@ def _coerce(val, default):
     return val if ok else default
 
 
-# Valid values of the numeric options: the same numbers as ui.py (RANGE, CHOICES). Not imported from ui: that module loads Qt.
+# Valid values of the numeric options. ui.py uses RANGES; its CHOICES must match these. Kept here: settings must not load Qt.
 RANGES = {"bitrate": (32, 512), "fps": (0, 120), "width": (64, 3840), "quality": (1, 100), "max_size": (0, 16000)}
 CHOICES = {"sample_rate": (0, 22050, 44100, 48000), "channels": (0, 1, 2), "bit_depth": (16, 24),
            "height": (0, 2160, 1440, 1080, 720, 480), "dpi": (72, 150, 300), "audio_track": (1, 2, 3, 4)}

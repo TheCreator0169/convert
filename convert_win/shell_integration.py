@@ -69,11 +69,3 @@ def uninstall(base=BASE):
     _delete(rf"{base}\AppUserModelId\{AUMID}")
     _delete_if_empty(rf"{base}\AppUserModelId")
     _notify()
-
-
-def installed(base=BASE):
-    try:
-        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CURRENT_USER, _verb(base, "mp3") + r"\command"))
-        return True
-    except OSError:
-        return False

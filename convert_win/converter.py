@@ -5,8 +5,6 @@ import os
 import re
 from pathlib import Path
 
-from send2trash import send2trash
-
 from . import doc_conv, ffmpeg_conv, image_conv, pdf_conv
 from .formats import option_key, output_fmt, unique_path
 from .process import Cancelled
@@ -68,6 +66,12 @@ def _refusal(p):
     return None
 
 
+def send2trash(path):
+    from send2trash import send2trash as recycle  # loaded on first use: 80 ms of every start otherwise
+
+    recycle(path)
+
+
 def _is_network_path(p):
     """True when `_refusal` refuses `p`. See `_refusal` for the rules."""
     return _refusal(p) is not None
@@ -110,7 +114,10 @@ def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=
             if not dst.exists() or dst.stat().st_size == 0:
                 raise RuntimeError("converter wrote no output")
         except BaseException:
-            dst.unlink(missing_ok=True)
+            try:
+                dst.unlink(missing_ok=True)
+            except OSError as e:  # still locked: the first error (often Cancelled) is the one to report
+                log.warning("partial output left behind: %s", scrub(e, dst))
             raise
         outs = [dst]
     if warn:

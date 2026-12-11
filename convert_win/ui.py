@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication,
 
 from . import settings, theme, update_check
 from .converter import _is_network_path, convert_file, describe, scrub
-from .formats import DEFAULTS, file_type, option_key, outputs_for, output_fmt, picker_filter, selection_type
+from .formats import file_type, option_key, outputs_for, output_fmt, picker_filter, selection_type
 from .process import Cancelled, find_tool
 from .version import CONVERT_VERSION
 
@@ -29,7 +29,7 @@ MAX_MESSAGE = 1 << 20  # bytes accepted on the pipe
 CHOICES = {"video_quality": ["high", "medium", "low"], "page": ["A4", "Letter"], "height": [0, 2160, 1440, 1080, 720, 480],
            "channels": [0, 1, 2], "bit_depth": [16, 24], "dpi": [72, 150, 300],
            "sample_rate": [0, 22050, 44100, 48000], "audio_track": [1, 2, 3, 4]}
-RANGE = {"bitrate": (32, 512), "fps": (0, 120), "width": (64, 3840), "quality": (1, 100), "max_size": (0, 16000)}
+RANGE = settings.RANGES
 LABEL = {"bitrate": "Bitrate (kbps)", "sample_rate": "Sample rate (Hz)", "channels": "Channels", "bit_depth": "Bit depth",
          "quality": "Quality (1-100)", "video_quality": "Quality", "height": "Max height", "fps": "Frame rate", "keep_audio": "Keep audio",
          "hw": "Hardware encoding", "width": "Width (px)", "max_size": "Max size (px)", "page": "Page size",
@@ -403,6 +403,7 @@ class Window(QWidget):
         self.states = {}  # full path -> "waiting" | "working" | "done" | "failed"; a missing path is waiting
         self.fail_msgs = {}  # full path -> the message of its failure
         self.save_error = ""
+        self.closing = False  # closed during a batch: hidden, quits when the batch ends
         self.st = settings.load()
         self.opt_widgets = {}
 
@@ -565,6 +566,9 @@ class Window(QWidget):
 
     # --- files -------------------------------------------------------------------------------------------------
     def add_files(self, paths):
+        if self.closing:  # launched again while closing: the window comes back
+            self.closing = False
+            self.show()
         if self.worker:  # a batch is running: add these when it ends
             self.pending += [str(p) for p in paths]
             self.msg.setText("New files will be added when the current batch ends.")
@@ -819,6 +823,9 @@ class Window(QWidget):
     def _done(self, outs, errs, notes=()):
         w, self.worker = self.worker, None
         w.wait()
+        if self.closing:  # a hidden window closing does not end the app by itself
+            QApplication.instance().quit()
+            return
         self.outs = outs
         self.bar.setRange(0, 1)
         self.bar.setValue(0 if w.cancelled else 1)
@@ -876,9 +883,12 @@ class Window(QWidget):
         self.folder_menu.popup(self.open_btn.mapToGlobal(QPoint(0, self.open_btn.height())))
 
     def closeEvent(self, e):
-        if self.worker:
+        if self.worker:  # never freeze the window or destroy a running thread: hide now, quit when the batch ends
             self.worker.cancel.set()
-            self.worker.wait(30000)  # let the job stop before Qt destroys the thread
+            self.closing = True
+            self.hide()
+            e.ignore()
+            return
         super().closeEvent(e)
 
 

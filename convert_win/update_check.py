@@ -7,7 +7,6 @@ import json
 import logging
 import re
 import time
-import urllib.request
 
 log = logging.getLogger("convert")
 API = "https://api.github.com/repos/TheCreator0169/convert/releases/latest"
@@ -37,6 +36,8 @@ def due(last, now=None):
 
 def fetch_latest():
     """(tag, page address) of the latest release, or None on any problem (offline, rate limit, odd answer)."""
+    import urllib.request  # loaded on first use: 100 ms of every start otherwise
+
     req = urllib.request.Request(API, headers={"User-Agent": "Convert-update-check", "Accept": "application/vnd.github+json"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:

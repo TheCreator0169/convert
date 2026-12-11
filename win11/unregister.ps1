@@ -7,6 +7,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# System modules only: a module in the user's Documents would otherwise run inside the elevated step.
+$env:PSModulePath = "$PSHOME\Modules"
 $PkgName = 'TheCreator0169.Convert'
 $Subject = 'CN=TheCreator0169'
 $store = 'Cert:\LocalMachine\TrustedPeople'
