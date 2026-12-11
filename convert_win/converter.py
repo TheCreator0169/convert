@@ -77,6 +77,30 @@ def _is_network_path(p):
     return _refusal(p) is not None
 
 
+MAX_MERGE = 500
+
+
+def merge_files(files, options, cancel=None):
+    """All of `files` (pictures, or PDFs) into one new PDF beside the first. The originals are never trashed."""
+    sources = [Path(os.path.abspath(f)) for f in files]
+    if len(sources) > MAX_MERGE:
+        raise ValueError(f"too many files to merge (limit {MAX_MERGE})")
+    for src in sources:
+        if _refusal(src) or not src.is_file():
+            raise ValueError(f"cannot read {src.name}")
+    log.info("merge %d files into one pdf", len(sources))
+    dst = unique_path(sources[0], "pdf", " merged")
+    try:
+        pdf_conv.merge(sources, dst, lambda s: image_conv.pdf_page(s, options["image"]), cancel)
+    except BaseException:
+        try:
+            dst.unlink(missing_ok=True)
+        except OSError as e:
+            log.warning("partial output left behind: %s", scrub(e, dst))
+        raise
+    return [dst]
+
+
 def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=None):
     """`options` maps option group (audio, video, gif, image, doc, pdf) to its dict. Raises on failure.
     Warnings go to the `notes` list. The original is trashed only when the output is complete (no warning)."""
@@ -105,7 +129,7 @@ def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=
     else:
         dst = unique_path(src, fmt.ext)
         try:
-            if kind in ("audio", "video"):
+            if kind in ("audio", "video", "sub"):
                 warn = ffmpeg_conv.convert(src, dst, kind, fmt, opts, cancel)
             elif kind == "image":
                 warn = image_conv.convert(src, dst, fmt, opts, cancel)

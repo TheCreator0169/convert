@@ -67,7 +67,8 @@ class Encoders(unittest.TestCase):
         self.assertIn("Video: h264", self.convert(tiny, "mkv", hw=True))
 
     def test_video_formats_cover_the_list(self):
-        self.assertEqual(set(VIDEO_CODEC) | {"gif"}, set(OUTPUTS["video"]))
+        # srt takes the subtitles out: tested in test_lot1
+        self.assertEqual(set(VIDEO_CODEC) | {"gif", "srt"}, set(OUTPUTS["video"]))
 
     def test_no_audio_and_resize(self):
         err = self.convert(self.mp4, "mp4", hw=False, keep_audio=False, height=60)

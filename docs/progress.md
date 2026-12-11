@@ -5,6 +5,15 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
+**v0.2.9 coded (2026-12-11): new conversions, "lot 1" approved by the user. 584 tests pass. Not committed, not built.**
+Plan (order; tests after each step; commit/build/publish only on the user's word):
+0. Security first: SVG/EPUB/XPS/CBZ go through MuPDF; check external file reads (by path and from memory), entity bombs, zip size cap (`_check_unzipped`). Drop a format that still reads files.
+1. Image inputs SVG, ICO, PSD (composite only), TGA, JP2; output ICO (square, sizes not above source). SVG through pymupdf, pixel cap before rendering.
+2. Ebooks/comics EPUB, MOBI, CBZ, XPS into the `pdf` type (output PDF and TXT). Only formats with a real test fixture ship.
+3. Subtitles SRT, VTT, ASS (new type, through ffmpeg_conv, cp1252 fallback, warning on ASS styling) and extraction from video. Check every hard-coded type list (ui.SUPPORTED, quick, gen_ext_header, installer RemoveMenuVerbs, _missing_ffmpeg, "video id else audio" places).
+4. Merge entry in the format list for 2+ images or 2+ PDFs (name `... merged.pdf`, originals never trashed, not in --cli/--quick).
+5. DLL rebuild, one smoke_frozen fixture per family, version 0.2.9, README, known-issues.
+
 **v0.2.7 built, not published (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
 
 **Latest published release: v0.2.5** (quick-convert flyout in the Windows 11 menu; tag CI green).

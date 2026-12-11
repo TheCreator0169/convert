@@ -1,4 +1,7 @@
-"""PDF to PNG/JPEG (one file per page) or plain text, with PyMuPDF."""
+"""PDF, EPUB and CBZ to PDF, PNG/JPEG (one file per page) or plain text, with PyMuPDF."""
+import zipfile
+from pathlib import Path
+
 from .formats import unique_path
 from .process import Cancelled
 
@@ -7,14 +10,54 @@ MAX_PAGES = 500
 MAX_PIXELS = 100_000_000  # per page: about 400 MB of RGB
 
 
-def convert(src, fmt, opts, cancel=None):
-    """Returns (files written, warning or None); removes partial output on any failure."""
+def _open(src):
+    """An ebook or comic is opened from memory, so MuPDF has no folder to read other files from; the zip size cap of
+    the document reader applies first."""
     import pymupdf  # loaded on first use: 130 ms of every start otherwise
 
+    ext = Path(src).suffix.lower()[1:]
+    if ext == "pdf":
+        return pymupdf.open(src)
+    from .doc_conv import _check_unzipped
+
+    with zipfile.ZipFile(src) as z:
+        _check_unzipped(z)
+    return pymupdf.open(stream=Path(src).read_bytes(), filetype=ext)
+
+
+def merge(sources, dst, page_of, cancel=None):
+    """Every file into `dst`, in order. page_of(path) gives the PDF bytes of a picture."""
+    import pymupdf
+
+    with pymupdf.open() as out:
+        for src in sources:
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            if Path(src).suffix.lower() == ".pdf":
+                with pymupdf.open(src) as doc:
+                    if doc.needs_pass:
+                        raise RuntimeError(f"{Path(src).name} is password protected")
+                    out.insert_pdf(doc)
+            else:
+                with pymupdf.open(stream=page_of(src), filetype="pdf") as doc:
+                    out.insert_pdf(doc)
+        out.save(dst, garbage=3, deflate=True)
+
+
+def convert(src, fmt, opts, cancel=None):
+    """Returns (files written, warning or None); removes partial output on any failure."""
     outs, warn = [], None
+    if fmt.id == "pdf" and Path(src).suffix.lower() == ".pdf":
+        raise RuntimeError("already a PDF")
     try:
-        with pymupdf.open(src) as doc:
-            if fmt.id == "txt":
+        with _open(src) as doc:
+            if doc.needs_pass:
+                raise RuntimeError("password protected")
+            if fmt.id == "pdf":
+                dst = unique_path(src, "pdf")
+                outs.append(dst)
+                dst.write_bytes(doc.convert_to_pdf())
+            elif fmt.id == "txt":
                 texts = []
                 for page in doc:
                     if cancel is not None and cancel.is_set():

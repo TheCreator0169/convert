@@ -1,16 +1,19 @@
 """Images through Pillow (HEIC and AVIF through plugins). Multi-frame input is kept for PDF, TIFF, GIF and WebP."""
+from pathlib import Path
+
 from PIL import Image, ImageOps
 
 import pillow_avif  # noqa: F401  registers AVIF
 from pillow_heif import register_heif_opener
 
+from .formats import MERGE
 from .process import Cancelled
 
 register_heif_opener()
 
 PIL_NAME = {"jpg": "JPEG", "png": "PNG", "heic": "HEIF", "avif": "AVIF", "webp": "WEBP", "tiff": "TIFF",
-            "gif": "GIF", "bmp": "BMP", "pdf": "PDF"}
-NO_ALPHA = {"jpg", "bmp", "pdf"}
+            "gif": "GIF", "bmp": "BMP", "pdf": "PDF", "ico": "ICO"}
+NO_ALPHA = {"jpg", "bmp", "pdf", "merge"}
 MULTI = {"pdf", "tiff", "gif", "webp"}  # formats that can hold several frames
 META = {"jpg", "png", "webp", "tiff"}  # formats that get EXIF and the colour profile back
 ORIENTATION = 274
@@ -20,7 +23,21 @@ MAX_IMAGE_PIXELS = 178_000_000  # one image (one frame) in pixels, read from the
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS  # Pillow's own bomb guard uses the same limit (it refuses at twice this)
 
 
+def _svg(src):
+    """One SVG drawn at its own size, through MuPDF from memory: with no folder, it cannot reach other files."""
+    import pymupdf
+
+    with pymupdf.open(stream=Path(src).read_bytes(), filetype="svg") as doc:
+        page = doc[0]
+        if page.rect.width * page.rect.height > MAX_IMAGE_PIXELS:  # before drawing: a huge width= is a memory bomb
+            raise RuntimeError(f"image too large (limit {MAX_IMAGE_PIXELS // 1_000_000} million pixels)")
+        pix = page.get_pixmap(alpha=True)
+    return Image.frombytes("RGBa", (pix.width, pix.height), pix.samples).convert("RGBA")
+
+
 def _open(src):
+    if str(src).lower().endswith(".svg"):
+        return _svg(src)
     try:
         im = Image.open(src)
     except Image.DecompressionBombError as e:
@@ -48,7 +65,7 @@ def _prep(im, fmt, opts):
 def still_count(src, fmt):
     """Images in a multi-image HEIC for a single-image target (one output each); 1 for everything else.
     Header only, before anything is written. Refused above MAX_FRAMES or the total pixel budget."""
-    if fmt.id in MULTI:
+    if fmt.id in MULTI or str(src).lower().endswith(".svg"):
         return 1
     try:
         im = Image.open(src)
@@ -124,10 +141,21 @@ def convert_stills(src, fmt, opts, cancel, new_path):
     return written, warn
 
 
+def pdf_page(src, opts):
+    """The picture as a one-page PDF in memory, upright and flattened on white, for the merge."""
+    import io
+
+    with _open(src) as im:
+        page = _prep(ImageOps.exif_transpose(im), MERGE, opts)
+        out = io.BytesIO()
+        page.save(out, "PDF", quality=opts["quality"])
+    return out.getvalue()
+
+
 def convert(src, dst, fmt, opts, cancel=None):
     """Returns a warning string when the output is not the whole input, else None. Cancel is checked between frames."""
     with _open(src) as im:
-        total = getattr(im, "n_frames", 1)
+        total = 1 if im.format == "PSD" else getattr(im, "n_frames", 1)  # PSD "frames" are layers: keep the picture
         icc = im.info.get("icc_profile") if im.mode in ("RGB", "RGBA", "L", "LA", "P") else None
         exif = im.getexif()
         take = total if fmt.id in MULTI else 1
@@ -138,7 +166,8 @@ def convert(src, dst, fmt, opts, cancel=None):
         for i in range(take):
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
-            im.seek(i)
+            if i:  # the first frame is already there, and PSD counts its own from 1
+                im.seek(i)
             if im.width * im.height > MAX_IMAGE_PIXELS:  # every frame, before it is decoded: _open() only sees the first
                 raise RuntimeError(f"image too large: {im.width}x{im.height} "
                                    f"(limit {MAX_IMAGE_PIXELS // 1_000_000} million pixels)")
@@ -149,6 +178,12 @@ def convert(src, dst, fmt, opts, cancel=None):
             frames.append(_prep(ImageOps.exif_transpose(im), fmt, opts))
         loop = im.info.get("loop", 0)
     kw = _save_kw(fmt, opts, exif, icc)
+    if fmt.id == "ico":  # square, with the usual sizes that the picture can fill
+        side = max(frames[0].size)
+        square = Image.new("RGBA", (side, side))
+        square.paste(frames[0].convert("RGBA"), ((side - frames[0].width) // 2, (side - frames[0].height) // 2))
+        frames = [square]
+        kw["sizes"] = [(s, s) for s in (16, 32, 48, 64, 128, 256) if s <= side] or [(side, side)]
     if len(frames) > 1:
         kw.update(save_all=True, append_images=frames[1:])
         if fmt.id in ("gif", "webp"):

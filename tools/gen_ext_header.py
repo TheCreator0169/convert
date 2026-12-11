@@ -16,7 +16,7 @@ OUT = ROOT / "shell_ext" / "exts.h"
 QUICK_OUT = ROOT / "shell_ext" / "quick.h"
 
 # Order of the QuickType enum and of the generated tables. Must match the C++ side.
-TYPES = ("audio", "video", "image", "doc", "pdf")
+TYPES = ("audio", "video", "image", "doc", "pdf", "sub")
 ID_RE = re.compile(r"^[a-z0-9-]+$")
 TEXT_RE = re.compile(r"^[\x20-\x7e]+$")  # printable ASCII
 
@@ -47,13 +47,9 @@ def build_quick() -> str:
         "#pragma once",
         "// Same order as the types in tools/gen_ext_header.py (TYPES).",
         "enum QuickType : unsigned char {",
-        "    kQuickAudio,",
-        "    kQuickVideo,",
-        "    kQuickImage,",
-        "    kQuickDoc,",
-        "    kQuickPdf,",
+        *[f"    kQuick{t.capitalize()}," for t in TYPES],
         "};",
-        "static const int kQuickTypeCount = 5;",
+        f"static const int kQuickTypeCount = {len(TYPES)};",
         "struct QuickFmt {",
         "    const wchar_t* id;     // --quick argument",
         "    const wchar_t* label;  // shown as 'Convert to <label>'",

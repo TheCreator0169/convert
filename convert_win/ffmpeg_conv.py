@@ -120,6 +120,35 @@ def _probe(ffmpeg, src):
     return audio, re.findall(r"^\s+Stream #0:\d+\S*: Subtitle: (\w+)", err, re.M)
 
 
+def _subtitles(ffmpeg, src, dst, kind, cancel):
+    """A subtitle file to another format, or the first subtitle track of a video."""
+    charenc, warn = [], None
+    if kind == "sub":
+        with open(src, "rb") as f:
+            raw = f.read()
+        if not raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            try:
+                raw.decode("utf-8")
+            except UnicodeDecodeError:
+                charenc = ["-sub_charenc", "CP1252"]  # the usual encoding of older French subtitle files
+        if str(src).lower().endswith(".ass") and not str(dst).lower().endswith(".ass"):
+            warn = "the ASS styling was not carried over"
+    else:
+        _, subs = _probe(ffmpeg, src)
+        if not subs:
+            raise RuntimeError("this video has no subtitle track")
+        if subs[0] in BITMAP_SUBS:
+            raise RuntimeError("the subtitles are pictures: they cannot become text")
+        warn = "only the subtitles were extracted"  # a warning keeps the video: it is far more than its subtitles
+        if len(subs) > 1:
+            warn += f" (first of {len(subs)} tracks)"
+    args = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", *charenc, "-i", src, "-map", "0:s:0", dst]
+    rc, _, err = run(args, cancel)
+    if rc:
+        raise RuntimeError("ffmpeg failed: " + err.strip()[-300:])
+    return warn
+
+
 def convert(src, dst, kind, fmt, opts, cancel=None):
     """Returns a warning string when audio tracks or subtitles were left out, else None."""
     ffmpeg = find_tool("ffmpeg")
@@ -129,6 +158,8 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
         with open(src, "rb") as f:
             if f.read(8) == b"ffconcat":
                 raise RuntimeError("this is a playlist, not a media file")
+    if fmt.ext in ("srt", "vtt", "ass"):
+        return _subtitles(ffmpeg, src, dst, kind, cancel)
     n_audio, subs = _probe(ffmpeg, src)
     video = kind == "video" and fmt.id != "gif"
     uses_audio = kind == "audio" or (video and opts["keep_audio"])

@@ -18,8 +18,8 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication,
                                QMenu, QProgressBar, QPushButton, QSpinBox, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import settings, theme, update_check
-from .converter import _is_network_path, convert_file, describe, scrub
-from .formats import file_type, option_key, outputs_for, output_fmt, picker_filter, selection_type
+from .converter import _is_network_path, convert_file, describe, merge_files, scrub
+from .formats import MERGE, file_type, option_key, outputs_for, output_fmt, picker_filter, selection_type
 from .process import Cancelled, find_tool
 from .version import CONVERT_VERSION
 
@@ -36,7 +36,7 @@ LABEL = {"bitrate": "Bitrate (kbps)", "sample_rate": "Sample rate (Hz)", "channe
          "dpi": "Resolution (dpi)", "audio_track": "Audio track", "subtitles": "Keep subtitles"}
 ZERO = {"sample_rate": "Keep", "channels": "Keep", "height": "Keep", "fps": "Keep", "max_size": "Keep",
         "bitrate": "", "width": ""}
-SUPPORTED = ("audio", "video", "image", "doc", "pdf")
+SUPPORTED = ("audio", "video", "image", "doc", "pdf", "sub")
 
 
 class MessageLabel(QLabel):
@@ -397,6 +397,10 @@ class Worker(QThread):
 
     def run(self):
         outs, errs, notes = [], [], []
+        if self.fmt_id == MERGE.id:
+            self._merge(outs, errs)
+            self.done.emit([str(o) for o in outs], errs, notes)
+            return
         for i, f in enumerate(self.files):
             if self.cancel.is_set():
                 self.cancelled = True
@@ -415,6 +419,23 @@ class Worker(QThread):
             else:
                 self.converted.emit(i)
         self.done.emit([str(o) for o in outs], errs, notes)
+
+    def _merge(self, outs, errs):
+        """One job for the whole list: every tile ends in the same state."""
+        self.progress.emit(0, Path(self.files[0]).name)
+        try:
+            outs += merge_files(self.files, self.options, self.cancel)
+        except Cancelled:
+            self.cancelled = True
+        except Exception as e:
+            msg = describe(e)
+            log.error("merge failed: %s", scrub(msg, self.files[0]))
+            errs.append(("merge", msg))
+            for i in range(len(self.files)):
+                self.failed.emit(i, msg)
+        else:
+            for i in range(len(self.files)):
+                self.converted.emit(i)
 
 
 class Window(QWidget):
@@ -728,7 +749,7 @@ class Window(QWidget):
         self.list.viewport().update()
 
     def _missing_ffmpeg(self):
-        return any(file_type(f) in ("audio", "video") for f in self.files) and not find_tool("ffmpeg")
+        return any(file_type(f) in ("audio", "video", "sub") for f in self.files) and not find_tool("ffmpeg")
 
     def _refresh(self, keep=None):
         """Rebuilds the list and the format choice. `keep`: the format to keep if still offered (after a removal)."""
@@ -777,8 +798,11 @@ class Window(QWidget):
         fid = self.fmt.currentData()
         if not self.files or fid is None:
             return None
+        if fid == MERGE.id:
+            return "image" if file_type(self.files[0]) == "image" else None
         kind, _ = output_fmt(self.files[0], fid)
-        return option_key(kind, fid)
+        key = option_key(kind, fid)
+        return key if self.st["options"][key] else None  # nothing to set: no Advanced box
 
     def _build_options(self):
         while self.form.count():
@@ -831,7 +855,8 @@ class Window(QWidget):
     # --- run ---------------------------------------------------------------------------------------------------
     def _start(self):
         group = self._group()
-        self.st["options"][group] = self._collect()
+        if group:
+            self.st["options"][group] = self._collect()
         self.st["trash_originals"] = self.trash.isChecked()
         self.st["last_format"][selection_type(self.files)] = self.fmt.currentData()  # remembered per file type
         self._say("", "muted")  # a skipped-files or other old message does not stay during the run

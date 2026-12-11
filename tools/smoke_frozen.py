@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 import docx
@@ -33,12 +34,17 @@ def main(exe):
     doc.new_page().insert_text((72, 72), "hello pdf")
     doc.save(work / "in.pdf")
     doc.close()
-    jobs = [("webp", "pic.png"), ("pdf", "note.txt"), ("docx", "page.md"), ("pdf", "rapport.docx"), ("png", "in.pdf"),
+    (work / "art.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>')
+    Image.new("RGB", (32, 32), (30, 30, 200)).save(work / "scan.jp2")
+    with zipfile.ZipFile(work / "comic.cbz", "w") as z:
+        z.write(work / "pic.png", "1.png")
+    jobs = [("png", "art.svg"), ("png", "scan.jp2"), ("ico", "pic.png"), ("pdf", "comic.cbz"), ("webp", "pic.png"), ("pdf", "note.txt"), ("docx", "page.md"), ("pdf", "rapport.docx"), ("png", "in.pdf"),
             ("txt", "in.pdf")]
     if ffmpeg:
         subprocess.run([str(ffmpeg), "-v", "error", "-f", "lavfi", "-i", "testsrc=s=96x64:d=1", "-f", "lavfi", "-i", "sine=d=1",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(work / "clip.mp4")], check=True)
-        jobs += [("mp3", "clip.mp4"), ("mkv", "clip.mp4"), ("gif", "clip.mp4")]
+        (work / "sub.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nsalut\n", "utf-8")
+        jobs += [("mp3", "clip.mp4"), ("mkv", "clip.mp4"), ("gif", "clip.mp4"), ("vtt", "sub.srt")]
     else:
         print("smoke: ffmpeg not found, audio and video skipped")
 

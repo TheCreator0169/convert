@@ -66,7 +66,8 @@ Name: "win11menu"; Description: "{cm:Win11Menu}"; GroupDescription: "{cm:Additio
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
-Source: "..\dist\Convert\*"; DestDir: "{app}"; Excludes: "win11\*,ConvertMenu.dll,Assets\*"; Flags: recursesubdirs ignoreversion
+; The excludes start with \ : without it, "Assets\*" also dropped _internal\assets (window icon and arrows), from v0.2.4 to v0.2.8.
+Source: "..\dist\Convert\*"; DestDir: "{app}"; Excludes: "\win11\*,\ConvertMenu.dll,\Assets\*"; Flags: recursesubdirs ignoreversion
 ; The Windows 11 menu files go only to Windows 11
 Source: "..\dist\Convert\ConvertMenu.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin11
 Source: "..\dist\Convert\win11\*"; DestDir: "{app}\win11"; Flags: ignoreversion; Check: IsWin11
@@ -246,7 +247,7 @@ var
   Exts: String;
   P: Integer;
 begin
-  Exts := 'mp3,m4a,aac,wav,aiff,aif,flac,opus,ogg,oga,wma,ac3,wv,mp2,mp4,mov,webm,mkv,avi,m4v,wmv,flv,mpg,mpeg,3gp,jpg,jpeg,png,heic,heif,avif,webp,tif,tiff,gif,bmp,txt,md,markdown,html,htm,rtf,doc,docx,odt,pdf,';
+  Exts := 'mp3,m4a,aac,wav,aiff,aif,flac,opus,ogg,oga,wma,ac3,wv,mp2,mp4,mov,webm,mkv,avi,m4v,wmv,flv,mpg,mpeg,3gp,jpg,jpeg,png,heic,heif,avif,webp,tif,tiff,gif,bmp,svg,ico,psd,tga,jp2,epub,cbz,srt,vtt,ass,txt,md,markdown,html,htm,rtf,doc,docx,odt,pdf,';
   while Exts <> '' do
   begin
     P := Pos(',', Exts);
