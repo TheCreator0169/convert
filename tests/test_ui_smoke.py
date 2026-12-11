@@ -138,6 +138,9 @@ class UiSmoke(unittest.TestCase):
             fetch.assert_called_once()
         self.assertFalse(win.update_notice.isHidden())
         self.assertEqual(win.update_notice.url, page)
+        self.assertEqual(settings.load()["update_found"], page)  # remembered for the next launches
+        win.st["update_found"] = ""
+        settings.save(win.st)
         self.assertTrue(win.update_notice.alignment() & Qt.AlignRight)  # the notice sits on the right
         with mock.patch("convert_win.ui.webbrowser.open") as op:
             win.update_notice.show_for("https://evil.example/")  # refused: the old page stays
@@ -145,6 +148,32 @@ class UiSmoke(unittest.TestCase):
             from PySide6.QtTest import QTest
             QTest.mouseClick(win.update_notice, Qt.LeftButton)
             op.assert_called_once_with(page)
+
+    def test_found_update_is_shown_again_without_asking(self):
+        from unittest import mock
+        import time
+        from convert_win import settings, update_check as uc
+        win = self.win
+        page = uc.PAGE_PREFIX + "tag/v9.9.9"
+        win._update_found(page)
+        self.assertEqual(settings.load()["update_found"], page)
+        win.st = settings.load()
+        win.st["last_update_check"] = time.time()  # checked just now: no request
+        with mock.patch.object(uc, "fetch_latest") as fetch:
+            win.update_notice.hide()
+            win.st["update_check"] = False  # switch off: nothing shown either
+            win.start_update_check()
+            self.assertTrue(win.update_notice.isHidden())
+            win.st["update_check"] = True
+            win.start_update_check()
+            self.assertFalse(win.update_notice.isHidden())
+            win.update_notice.hide()
+            win.st["update_found"] = uc.PAGE_PREFIX + "tag/v0.0.1"  # already installed
+            win.start_update_check()
+            self.assertTrue(win.update_notice.isHidden())
+            fetch.assert_not_called()
+        win.st["update_found"] = ""  # leave nothing behind for the other tests
+        settings.save(win.st)
 
     def test_failed_check_leaves_no_notice_and_still_counts(self):
         from unittest import mock

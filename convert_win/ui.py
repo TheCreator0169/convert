@@ -565,7 +565,12 @@ class Window(QWidget):
 
     def start_update_check(self):
         """At most one attempt a day, while the app is in use. Called by run(), never by tests or by --cli."""
-        if not self.st["update_check"] or not update_check.due(self.st["last_update_check"]):
+        if not self.st["update_check"]:
+            return False
+        found = self.st["update_found"]  # shown at every launch until installed, without asking again
+        if update_check.newer(found.rsplit("/", 1)[-1], CONVERT_VERSION):
+            self.update_notice.show_for(found)
+        if not update_check.due(self.st["last_update_check"]):
             return False
         self.st["last_update_check"] = time.time()  # recorded first: a failed or crashed attempt still counts as today's
         try:
@@ -573,9 +578,17 @@ class Window(QWidget):
         except OSError:
             return False  # cannot record the attempt: better no check than one at every launch
         self.updater = UpdateCheck()
-        self.updater.found.connect(self.update_notice.show_for, Qt.QueuedConnection)  # the label is only touched on the GUI thread
+        self.updater.found.connect(self._update_found, Qt.QueuedConnection)  # the label is only touched on the GUI thread
         self.updater.start()
         return True
+
+    def _update_found(self, url):
+        self.update_notice.show_for(url)
+        self.st["update_found"] = url
+        try:
+            settings.save(self.st)
+        except OSError:
+            pass  # not remembered: the next daily check finds it again
 
     def _install_update(self, tag):
         """Click on the update line: download, check, close Convert, start the installer. The user goes through it."""

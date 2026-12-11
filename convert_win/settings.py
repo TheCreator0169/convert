@@ -76,7 +76,9 @@ def load():
         mine = saved_opts.get(group) if isinstance(saved_opts.get(group), dict) else {}
         options[group] = {k: _valid(group, k, _coerce(mine.get(k, d), d), d) for k, d in defaults.items()}
     last = saved.get("last_update_check")
-    return {"trash_originals": saved.get("trash_originals") is True, "options": options, "last_format": _last_formats(saved),
+    found = saved.get("update_found")
+    return {"update_found": found if isinstance(found, str) else "",  # release page of the newer version seen last
+            "trash_originals": saved.get("trash_originals") is True,"options": options, "last_format": _last_formats(saved),
             "update_check": saved.get("update_check", True) is True,  # on when absent; any other value than true means off
             "theme": saved.get("theme") if saved.get("theme") in THEMES else "system",
             "last_update_check": last if isinstance(last, (int, float)) and not isinstance(last, bool) and math.isfinite(last) else 0}
