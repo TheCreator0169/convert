@@ -28,7 +28,9 @@ if ($LASTEXITCODE) { throw "make_icon failed" }
 New-Item -ItemType Directory build -Force | Out-Null
 & $py tools\make_version_info.py build\version_info.txt
 if ($LASTEXITCODE) { throw "make_version_info failed" }
+# One runtime folder per version: setup copies the new one beside the old one (installer\runtime.iss).
 & $py -m PyInstaller --noconfirm --clean --windowed --name Convert --icon assets\convert.ico --version-file build\version_info.txt `
+    --contents-directory "_internal-$($Version.TrimStart('v'))" `
     --add-data "assets\logo.png;assets" --add-data "assets\chevron.png;assets" --add-data "assets\chevron-up.png;assets" --add-data "assets\chevron-dark.png;assets" --add-data "assets\chevron-up-dark.png;assets" --collect-all pillow_heif --collect-all pillow_avif convert.pyw
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 # The frozen exe must convert every family before an installer is made from it.

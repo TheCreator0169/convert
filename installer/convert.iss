@@ -61,17 +61,17 @@ french.AppRunning=Convert est deja ouvert. Fermez-le, puis cliquez sur OK pour c
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "win11menu"; Description: "{cm:Win11Menu}"; GroupDescription: "{cm:AdditionalIcons}"; Check: IsWin11
 
-[InstallDelete]
-; An upgrade starts from a clean program folder, so files dropped from the app do not linger. Settings and logs live elsewhere.
-Type: filesandordirs; Name: "{app}\_internal"
-
 [Files]
+; Anything else PyInstaller puts beside the exe. The program itself is in runtime.iss, included last.
 ; The excludes start with \ : without it, "Assets\*" also dropped _internal\assets (window icon and arrows), from v0.2.4 to v0.2.8.
-Source: "..\dist\Convert\*"; DestDir: "{app}"; Excludes: "\win11\*,\ConvertMenu.dll,\Assets\*"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\Convert\*"; DestDir: "{app}"; Excludes: "\win11\*,\ConvertMenu.dll,\Assets\*,\Convert.exe,\_internal-{#AppVersion}\*"; Flags: recursesubdirs ignoreversion skipifsourcedoesntexist
 ; The Windows 11 menu files go only to Windows 11
 Source: "..\dist\Convert\ConvertMenu.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin11
 Source: "..\dist\Convert\win11\*"; DestDir: "{app}\win11"; Flags: ignoreversion; Check: IsWin11
 Source: "..\dist\Convert\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion recursesubdirs; Check: IsWin11
+; Convert.exe and its runtime: must stay the last [Files] entries
+#define Payload AddBackslash(SourcePath) + "..\dist\Convert"
+#include "runtime.iss"
 
 [Icons]
 Name: "{userprograms}\Convert"; Filename: "{app}\Convert.exe"
