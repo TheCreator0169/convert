@@ -37,6 +37,22 @@ LABEL = {"bitrate": "Bitrate (kbps)", "sample_rate": "Sample rate (Hz)", "channe
 ZERO = {"sample_rate": "Keep", "channels": "Keep", "height": "Keep", "fps": "Keep", "max_size": "Keep",
         "bitrate": "", "width": ""}
 SUPPORTED = ("audio", "video", "image", "doc", "pdf", "sub", "table")
+SHOWN, ROWS = 3, 6  # entries per status list, wrapped rows shared by them: the fixed-size window must stay on the screen
+
+
+def _capped(lines, metrics, width):
+    """The first entries, each elided to `width` pixels of text, then a count of the rest."""
+    out = [metrics.elidedText(" ".join(s.split()), Qt.ElideRight, width) for s in lines[:SHOWN]]
+    return out + ([f"... and {len(lines) - SHOWN} more"] if len(lines) > SHOWN else [])
+
+
+def _stamp(path):
+    """(mtime, size) of a file, None when it cannot be read: tells whether it changed since it was converted."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 class MessageLabel(QLabel):
@@ -449,7 +465,11 @@ class Window(QWidget):
         self.files, self.worker, self.outs, self.pending = [], None, [], []
         self.states = {}  # full path -> "waiting" | "working" | "done" | "failed"; a missing path is waiting
         self.fail_msgs = {}  # full path -> the message of its failure
+        self.batch = []  # the files of the running batch: the Worker's indexes point into this, not into self.files
+        self.ran = None  # (format, options, trash) of the last run
+        self.stamps = {}  # full path -> _stamp() taken before it was converted
         self.save_error = ""
+        self.fallback = None  # the format shown only because the saved merge is not offered (one file)
         self.closing = False  # closed during a batch: hidden, quits when the batch ends
         self.st = settings.load()
         self.opt_widgets = {}
@@ -467,6 +487,7 @@ class Window(QWidget):
         self.fmt.setAccessibleName("Convert to")
         self.fmt.setAccessibleDescription("Output format")
         self.fmt.currentIndexChanged.connect(self._build_options)
+        self.fmt.activated.connect(lambda _i: setattr(self, "fallback", None))  # picked by the user: keep it
         self.fmt_label = QLabel("Convert to")
         self.fmt_label.setBuddy(self.fmt)
         self.adv = QGroupBox("Advanced")
@@ -484,6 +505,7 @@ class Window(QWidget):
         self.trash.setChecked(self.st["trash_originals"])
         self.msg = MessageLabel()
         self.msg.setWordWrap(True)  # one line per failed file, wrapped, and the text can be selected and copied
+        self.msg.setFixedWidth(self.list.width())  # a long message must wrap, not widen the window
         self.msg.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
@@ -675,10 +697,12 @@ class Window(QWidget):
                 skipped.append(Path(p).name or p)
             elif p not in self.files:
                 self.files.append(p)
-        if len(self.files) > before:
+        added = len(self.files) > before
+        if added:  # nothing new: the result of the last batch and its buttons stay
             self._reset_bar()  # a new batch: the bar of the last one is stale
-        self._refresh(was=was)
-        if skipped and not self.msg.text():  # the ffmpeg and mixed-kinds messages come first
+            self._refresh(was=was)
+        # the ffmpeg and mixed-kinds messages come first
+        if skipped and (not self.msg.text() if added else self.fmt.count() or not self.files):
             names = ", ".join(skipped[:3]) + (", ..." if len(skipped) > 3 else "")
             self._say(f"Skipped (not a supported file type): {names}", "muted")
 
@@ -752,13 +776,17 @@ class Window(QWidget):
 
     def _set_state(self, i, state, msg=None):
         """Changes one running file's tile in place: no rebuild of the list during a run."""
-        if not 0 <= i < len(self.files) or self.list.item(i) is None:
+        files = self.batch or self.files
+        if not 0 <= i < len(files) or files[i] not in self.files:
             return
-        path = self.files[i]
+        path = files[i]
+        item = self.list.item(self.files.index(path))
+        if item is None:
+            return
         self.states[path] = state
         if msg is not None:
             self.fail_msgs[path] = msg
-        self._tile(self.list.item(i), path)
+        self._tile(item, path)
         self.list.viewport().update()
 
     def _missing_ffmpeg(self):
@@ -774,7 +802,7 @@ class Window(QWidget):
         `was`: an earlier _choice(); its format and option values stay while the kind of file is the same."""
         kind, fid, group, values = was or (None, None, None, {})
         same = kind is not None and bool(self.files) and selection_type(self.files) == kind
-        if same:
+        if same and fid != self.fallback:  # a stand-in for merge must not stick when a second file arrives
             keep = fid
         self.list.clear()
         self.list.close_hot = -1  # the pointer may be over a different tile now
@@ -806,6 +834,7 @@ class Window(QWidget):
             if idx < 0 and saved:
                 idx = self.fmt.findData(saved)
             self.fmt.setCurrentIndex(max(idx, 0))  # index 0 when neither is offered; the saved value itself is not changed
+            self.fallback = self.fmt.currentData() if saved == MERGE.id and idx < 0 else None
         self.fmt.blockSignals(False)
         self.fmt.setProperty("empty", not self.fmt.count())  # grey placeholder while there is nothing to pick
         self.fmt.style().unpolish(self.fmt)
@@ -900,11 +929,20 @@ class Window(QWidget):
         except OSError as e:  # the conversion still runs; the status line shows it after the first file
             log.warning("settings not saved: %s", e)
             self.save_error = f"Settings could not be saved ({e})."
-        self.states, self.fail_msgs = {f: "waiting" for f in self.files}, {}  # a new run: every file waits again
+        fid = self.fmt.currentData()
+        key = (fid, {g: dict(v) for g, v in self.st["options"].items()}, self.trash.isChecked())
+        todo = []
+        if key == self.ran and fid != MERGE.id:  # the same run again: only what is not done, or changed on disk since
+            todo = [f for f in self.files if self.states.get(f) != "done" or self.stamps.get(f) != _stamp(f)]
+        self.batch = todo or list(self.files)  # all done: everything again
+        self.ran = key
+        self.stamps.update({f: _stamp(f) for f in self.batch})
+        again = set(self.batch)
+        self.states, self.fail_msgs = {f: "waiting" if f in again else "done" for f in self.files}, {}
         for i, f in enumerate(self.files):
             self._tile(self.list.item(i), f)
         self.list.viewport().update()
-        self.worker = Worker(list(self.files), self.fmt.currentData(), self.st["options"], self.trash.isChecked())
+        self.worker = Worker(list(self.batch), fid, self.st["options"], self.trash.isChecked())
         self.worker.progress.connect(self._progress)
         self.worker.converted.connect(self._converted)
         self.worker.failed.connect(self._failed)
@@ -912,7 +950,7 @@ class Window(QWidget):
         self.go.setEnabled(False)
         self.clear.setEnabled(False)
         self.stop.show()
-        self.bar.setRange(0, len(self.files) if len(self.files) > 1 else 0)
+        self.bar.setRange(0, len(self.batch) if len(self.batch) > 1 else 0)
         self.worker.start()
 
     def _say(self, text, kind):
@@ -925,7 +963,7 @@ class Window(QWidget):
     def _progress(self, i, name):
         self.bar.setValue(i)
         self._set_state(i, "working")
-        self._say(f"Converting {name}  ({i + 1}/{len(self.files)})", "muted")
+        self._say(f"Converting {name}  ({i + 1}/{len(self.batch or self.files)})", "muted")
 
     def _converted(self, i):
         self._set_state(i, "done")
@@ -942,6 +980,7 @@ class Window(QWidget):
     def _done(self, outs, errs, notes=()):
         w, self.worker = self.worker, None
         w.wait()
+        self.batch = []
         if self.closing:  # a hidden window closing does not end the app by itself
             QApplication.instance().quit()
             return
@@ -958,16 +997,24 @@ class Window(QWidget):
                 self.states[f] = "waiting"
         self.states = {f: s for f, s in self.states.items() if f in self.files}  # moved to the Recycle Bin: gone
         self.fail_msgs = {f: m for f, m in self.fail_msgs.items() if f in self.files}
+        notes = list(notes)
+        # one row each when both lists are full, more when there is less to show
+        width = self.list.width() * max(1, ROWS // max(1, min(len(errs), SHOWN) + min(len(notes), SHOWN)))
+        metrics = self.msg.fontMetrics()
         if errs:
-            text = f"{len(outs)} file(s) written, {len(errs)} failed:\n" + "\n".join(f"- {n}: {m}" for n, m in errs)
+            text = f"{len(outs)} file(s) written, {len(errs)} failed:\n" + "\n".join(_capped([f"- {n}: {m}" for n, m in errs], metrics, width))
         elif w.cancelled:
             text = "Cancelled."
         else:
             text = f"Done: {len(outs)} file(s) written next to the originals."
-        notes = list(notes) + ([self.save_error] if self.save_error else [])
+        for n in notes:
+            if KEPT in n:  # the only notes the converter does not log itself
+                log.info("%s", n)
+        shown = _capped(notes, metrics, width) + ([self.save_error] if self.save_error else [])  # this one is never cut off
+        notes += [self.save_error] if self.save_error else []
         self.save_error = ""
-        if notes:
-            text += "\n" + "\n".join(notes)
+        if shown:
+            text += "\n" + "\n".join(shown)
         kind = "error" if errs or not all(KEPT in n for n in notes) else "ok"  # a loss the user asked for is not a failure
         pending, self.pending = self.pending, []
         self._refresh(was=was)

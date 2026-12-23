@@ -1,6 +1,6 @@
 # Convert for Windows: roadmap
 
-Status 2026-12-23: **v0.2.12 is the latest published release** (see `docs\progress.md`) (public on `github.com/TheCreator0169/convert`, MIT). This file is the plan as it was written, kept as history: each table says what was built, released or dropped. Release dates are in `docs\progress.md`. The versions did not ship in the order below (v0.1.9 brought the installer pages, the window came in v0.1.11, v0.1.10 was never published); see progress.md for what each release contains.
+Status 2026-12-23: **v0.2.13 is the latest published release** (see `docs\progress.md`) (public on `github.com/TheCreator0169/convert`, MIT). This file is the plan as it was written, kept as history: each table says what was built, released or dropped. Release dates are in `docs\progress.md`. The versions did not ship in the order below (v0.1.9 brought the installer pages, the window came in v0.1.11, v0.1.10 was never published); see progress.md for what each release contains.
 
 Goal stays the same: right-click a file, choose Convert, done. 100 % local, no account, no telemetry.
 

@@ -8,7 +8,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .formats import DEFAULTS, OUTPUTS
+from .formats import DEFAULTS, MERGE, OUTPUTS
 
 
 LOG_DAYS = 14
@@ -58,7 +58,7 @@ def _last_formats(saved):
     out = {}
     for t, fid in raw.items():
         offered = OUTPUTS.get(t, {}).keys() | (OUTPUTS["audio"].keys() if t == "video" else set())
-        if isinstance(fid, str) and fid in offered:
+        if isinstance(fid, str) and (fid in offered or fid == MERGE.id and t in ("image", "pdf")):
             out[t] = fid
     return out
 

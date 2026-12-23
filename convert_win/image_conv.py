@@ -103,6 +103,9 @@ def _to_rgb(im):
 
 
 def _prep(im, fmt, opts):
+    # a transparent colour (PNG tRNS) is transparency too; before any resize, which would blend the hidden colour in
+    if fmt.id in NO_ALPHA and im.mode in ("RGB", "L") and "transparency" in im.info:
+        im = im.convert("RGBA")
     # 16-bit grey: a plain convert() clips it to white. PNG, TIFF, HEIC and JPEG XL can hold the 16 bits.
     if fmt.id not in ("png", "tiff", "heic", "jxl") and im.mode.startswith("I"):
         wide = im.convert("I")
@@ -216,10 +219,11 @@ def pdf_page(src, opts):
 def convert(src, dst, fmt, opts, cancel=None):
     """Returns a warning string when the output is not the whole input, else None. Cancel is checked between frames."""
     with _open(src) as im:
+        mpo = im.format == "MPO"  # a camera's extra pictures are not an animation or pages: only the first is taken
         total = 1 if im.format == "PSD" else getattr(im, "n_frames", 1)  # PSD "frames" are layers: keep the picture
         icc = im.info.get("icc_profile") if im.mode in ("RGB", "RGBA", "L", "LA", "P") else None
         exif = im.getexif()
-        take = total if fmt.id in MULTI else 1
+        take = total if fmt.id in MULTI and not mpo else 1
         if take > 1 and (take > MAX_FRAMES or take * im.width * im.height > MAX_FRAME_PIXELS):
             raise RuntimeError(f"animation too large: {take} frames of {im.width}x{im.height} "
                                f"(limit {MAX_FRAMES} frames and {MAX_FRAME_PIXELS // 1_000_000} million pixels in all)")

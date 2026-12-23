@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QMarginsF, QRectF, QSizeF
 from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QPageLayout, QPageSize, QPainter, QPalette, QPdfWriter,
-                           QTextCursor, QTextDocument, QTextDocumentWriter, QTextListFormat, QTextTable)
+                           QTextCursor, QTextDocument, QTextDocumentWriter, QTextFormat, QTextListFormat, QTextTable)
 from PySide6.QtWidgets import QApplication
 
 from . import doc_binary
@@ -129,6 +129,20 @@ HEADING = re.compile(r"^(?:heading|titre|überschrift|título|titolo)\s*([1-6])$
 IMG_TYPES = {"image/png", "image/jpeg", "image/gif", "image/bmp"}  # what Qt can draw; emf/wmf/svg are not carried over
 MAX_UNZIPPED = 200_000_000  # bytes of all parts of one DOCX or ODT, by the declared sizes (checked before reading, not the real output)
 MAX_ODT_IMAGE_HTML = 100_000_000  # characters of embedded <img> HTML per DOCX or ODT: an image used many times is paid for each use
+MAX_SPACES = 1000  # spaces of one ODT <text:s text:c="...">
+MAX_ODT_SPACES = 1_000_000  # repeated spaces of one ODT in all: many small repeats add up
+MAX_SPAN = 100  # columns one table cell may span
+MAX_GRID = 50_000  # rows x columns a DOCX or ODT table may reach through spans: Qt and Word output build the whole grid
+XML_BAD = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")  # characters DOCX and ODT cannot hold
+
+
+def _span(value):
+    return min(max(int(value or 1), 1), MAX_SPAN)
+
+
+def _check_grid(rows, columns, cells):
+    if rows * columns > max(MAX_GRID, 4 * cells):  # a big table with its cells really written in the file passes
+        raise RuntimeError(f"table too large: {rows} rows x {columns} columns")
 
 
 def _check_unzipped(z):
@@ -255,12 +269,12 @@ def _docx_html(path):
         return "".join(out) + "".join(f"</{t}>" for t in reversed(stack))
 
     def table(tbl):
-        rows, open_v = [], {}  # open_v: grid column -> the cell a vertical merge started in
+        rows, open_v, width, written = [], {}, 0, 0  # open_v: grid column -> the cell a vertical merge started in
         for tr in (e for e in kids(tbl) if e.tag == qn("w:tr")):
             cells, col = [], 0
             for tc in (e for e in kids(tr) if e.tag == qn("w:tc")):
                 pr = tc.find(qn("w:tcPr"))
-                span = int(pr.xpath("string(w:gridSpan/@w:val)") or 1) if pr is not None else 1
+                span = _span(pr.xpath("string(w:gridSpan/@w:val)")) if pr is not None else 1
                 vm = pr.find(qn("w:vMerge")) if pr is not None else None
                 if vm is not None and vm.get(qn("w:val")) in (None, "continue"):
                     if col in open_v:
@@ -271,7 +285,10 @@ def _docx_html(path):
                     if vm is not None:
                         open_v[col] = cell
                 col += span
+                written += 1
             rows.append(cells)
+            width = max(width, col)
+            _check_grid(len(rows), width, written)
         body = "".join("<tr>" + "".join(
             "<td" + (f' colspan="{c["span"]}"' if c["span"] > 1 else "") + (f' rowspan="{c["rows"]}"' if c["rows"] > 1 else "")
             + f'>{c["html"]}</td>' for c in cells) + "</tr>" for cells in rows)
@@ -353,6 +370,7 @@ def _odt_from_zip(z):
     notes = []
     images = {}  # href -> <img> html, or "" when not usable: each picture is decoded once
     image_budget = [MAX_ODT_IMAGE_HTML]
+    space_budget = [MAX_ODT_SPACES]
 
     def inline(el):
         out = html.escape(el.text or "")
@@ -369,7 +387,11 @@ def _odt_from_zip(z):
                 elif tag == "tab":
                     out += "&nbsp;" * 4
                 elif tag == "s":
-                    out += "&nbsp;" * int(c.get(q("text", "c")) or 1)
+                    n = min(int(c.get(q("text", "c")) or 1), MAX_SPACES)
+                    space_budget[0] -= max(n - 1, 0)
+                    if space_budget[0] < 0:
+                        raise RuntimeError("too many repeated spaces in this document")
+                    out += "&nbsp;" * n
                 elif tag == "note":
                     body = c.find(q("text", "note-body"))
                     notes.append(" ".join(t.strip() for t in body.itertext() if t.strip()) if body is not None else "")
@@ -392,6 +414,13 @@ def _odt_from_zip(z):
             out += html.escape(c.tail or "")
         return out
 
+    def table_rows(el):  # this table's own rows: a table nested in a cell has its own
+        for c in el:
+            if c.tag == q("table", "table-row"):
+                yield c
+            elif c.tag in (q("table", "table-header-rows"), q("table", "table-row-group"), q("table", "table-rows")):
+                yield from table_rows(c)
+
     def blocks(parent):
         out = []
         for c in parent:
@@ -408,16 +437,20 @@ def _odt_from_zip(z):
                 items = "".join(f"<li>{blocks(li)}</li>" for li in c if isinstance(li.tag, str))
                 out.append(f"<{kind}>{items}</{kind}>")
             elif tag == "table":
-                rows = []
-                for tr in c.iter(q("table", "table-row")):
-                    cells = []
+                rows, trs, width, written = [], list(table_rows(c)), 0, 0
+                for i, tr in enumerate(trs):
+                    cells, col = [], 0
                     for tc in tr:
                         if tc.tag != q("table", "table-cell"):
                             continue  # covered-table-cell: swallowed by a span
-                        cs, rs = tc.get(q("table", "number-columns-spanned")), tc.get(q("table", "number-rows-spanned"))
-                        attrs = (f' colspan="{cs}"' if cs and cs != "1" else "") + (f' rowspan="{rs}"' if rs and rs != "1" else "")
+                        cs = _span(tc.get(q("table", "number-columns-spanned")))
+                        rs = min(max(int(tc.get(q("table", "number-rows-spanned")) or 1), 1), len(trs) - i)
+                        col += cs
+                        width, written = max(width, col), written + 1
+                        attrs = (f' colspan="{cs}"' if cs > 1 else "") + (f' rowspan="{rs}"' if rs > 1 else "")
                         cells.append(f"<td{attrs}>{blocks(tc)}</td>")
                     rows.append("<tr>" + "".join(cells) + "</tr>")
+                    _check_grid(len(rows), width, written)
                 out.append('<table border="1" cellspacing="0" cellpadding="4">' + "".join(rows) + "</table>")
             elif tag != "tracked-changes":  # holds the deleted text; else: section, table of contents ...: look inside
                 out.append(blocks(c))
@@ -602,12 +635,58 @@ def load(path, cancel=None, warnings=None):
     return doc
 
 
+def _fit_pictures(doc, w):
+    """Shrink, proportions kept, the pictures that would be cut by the page. Only for the PDF: the document is changed."""
+    layout = doc.documentLayout()
+    images = layout.handlerForObject(QTextFormat.ImageObject)  # its sizes are in the units of the PDF page
+    scale = w.logicalDpiX() / 96
+    found = []
+    b = doc.begin()
+    while b.isValid():
+        it = b.begin()
+        while not it.atEnd():
+            f = it.fragment()
+            if f.charFormat().isImageFormat():
+                found.append((b, f.position(), f.length(), f.charFormat().toImageFormat()))
+            it += 1
+        b = b.next()
+    edit = QTextCursor(doc)
+    edit.beginEditBlock()  # one relayout for all, not one per picture
+    for b, pos, length, image in found:
+        size = images.intrinsicSize(doc, pos, image)
+        block, lst = b.blockFormat(), b.textList()
+        indent = block.indent() + (lst.format().indent() if lst else 0)
+        sides = 2 * doc.documentMargin() + indent * doc.indentWidth() + block.leftMargin() + block.rightMargin()
+        ends = 2 * doc.documentMargin() + block.topMargin() + block.bottomMargin()
+        frame = QTextCursor(b).currentFrame()
+        while frame is not None and frame != doc.rootFrame():
+            if isinstance(frame, QTextTable):
+                t = frame.format().toTableFormat()
+                edge = 2 * (t.cellPadding() + t.cellSpacing() + t.border() + t.margin())
+                sides, ends = sides + edge, ends + edge
+            frame = frame.parentFrame()
+        width = doc.pageSize().width() - sides * scale
+        height = doc.pageSize().height() - (ends + 4) * scale  # 4: room for rounding and the line's descent
+        if size.width() <= 0 or size.height() <= 0:
+            continue
+        ratio = min(width / size.width(), height / size.height())
+        if ratio < 1:
+            image.setWidth(size.width() * ratio / scale)
+            image.setHeight(size.height() * ratio / scale)
+            cur = QTextCursor(doc)
+            cur.setPosition(pos)
+            cur.setPosition(pos + length, QTextCursor.KeepAnchor)
+            cur.setCharFormat(image)
+    edit.endEditBlock()
+
+
 def _print_pages(doc, w, cancel=None):
     """Draw page by page: QTextDocument.print_ stamps a page number at the bottom of every page.
     The palette is set here: drawContents would use the desktop one (white text in Windows dark mode)."""
     rect = w.pageLayout().paintRectPixels(w.resolution())
     doc.documentLayout().setPaintDevice(w)
     doc.setPageSize(QSizeF(rect.size()))
+    _fit_pictures(doc, w)
     pal = QPalette()
     pal.setColor(QPalette.Text, QColor("black"))
     pal.setColor(QPalette.Link, QColor("#0563C1"))
@@ -698,9 +777,10 @@ def _write_docx(doc, dst):
                     p.add_run().add_picture(io.BytesIO(data), width=Inches(w / 96) if w > 0 else None)
             else:
                 text = f.text().replace(" ", "\n").replace("￼", "")
+                text = XML_BAD.sub("", text.replace("\f", "\n"))
                 bold, italic = cf.fontWeight() >= 600, cf.fontItalic()
                 if cf.isAnchor() and cf.anchorHref() and text:
-                    _add_link(p, text, cf.anchorHref(), bold, italic)
+                    _add_link(p, text, XML_BAD.sub("", cf.anchorHref()), bold, italic)
                 elif text:
                     r = p.add_run(text)
                     if not heading:
@@ -725,14 +805,15 @@ def _write_docx(doc, dst):
     def table(box, qt):
         t = box.add_table(rows=qt.rows(), cols=qt.columns())
         t.style = "Table Grid"
+        cells, n = t._cells, qt.columns()  # once: t.cell() rebuilds the whole list on every call
         for r in range(qt.rows()):
             for c in range(qt.columns()):
                 cell = qt.cellAt(r, c)
                 if cell.row() != r or cell.column() != c:
                     continue  # covered by a merged cell
-                target = t.cell(r, c)
+                target = cells[r * n + c]
                 if cell.rowSpan() > 1 or cell.columnSpan() > 1:
-                    target = target.merge(t.cell(r + cell.rowSpan() - 1, c + cell.columnSpan() - 1))
+                    target = target.merge(cells[(r + cell.rowSpan() - 1) * n + c + cell.columnSpan() - 1])
                 walk(target, cell.begin(), True)
 
     def walk(box, it, in_cell):

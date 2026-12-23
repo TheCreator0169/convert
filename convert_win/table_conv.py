@@ -2,12 +2,19 @@
 import csv
 import io
 import json
+from itertools import islice
 from pathlib import Path
 
 from .doc_conv import _read
 from .process import Cancelled
 
 MAX_BYTES = 50_000_000
+MAX_CELLS = 6_000_000  # rows x columns: the output grows with it, far beyond the input (100 000 x 50 passes)
+
+
+def _check_cells(rows, columns):
+    if rows * columns > MAX_CELLS:
+        raise RuntimeError(f"table too large: {rows} rows x {columns} columns (limit {MAX_CELLS:,} cells)")
 
 
 def _unique(header, out_warnings):
@@ -27,10 +34,20 @@ def _unique(header, out_warnings):
 def _csv_to_json(text, warnings):
     csv.field_size_limit(MAX_BYTES)
 
-    def first_row(delimiter):
-        return len(next(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), []))
+    def rank(delimiter):
+        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+        header = len(next(reader, []))
+        try:
+            sample = list(islice(filter(any, csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)), 20))
+        except csv.Error:
+            sample = []
+        even = bool(sample) and len(sample[0]) > 1 and len({len(r) for r in sample}) == 1
+        # ", " inside a cell reads as prose, not as a delimiter
+        tidy = even and not any(c.startswith(" ") for r in sample for c in r[1:])
+        return even, tidy, header
 
-    delimiter = max(",;\t|", key=first_row)  # the one that splits the header most; "," on a tie
+    # same column count on the first rows, then no leading spaces, then the most header columns; "," on a tie
+    delimiter = max(",;\t|", key=rank)
     try:
         rows = [r for r in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True) if any(r)]
     except csv.Error as e:
@@ -38,6 +55,7 @@ def _csv_to_json(text, warnings):
     if len(rows) < 2:
         raise RuntimeError("the CSV needs a header line and at least one row")
     header = rows[0]
+    _check_cells(len(rows) - 1, len(header))
     names = _unique(header, warnings)
     out = []
     for n, row in enumerate(rows[1:], 2):
@@ -61,6 +79,7 @@ def _json_to_csv(text, warnings):
         raise RuntimeError(f"not a valid JSON file: {e}") from e
     if isinstance(data, list) and data and all(isinstance(r, dict) for r in data):
         header = list(dict.fromkeys(k for r in data for k in r))
+        _check_cells(len(data), len(header))
         rows = [header, *([r.get(k) for k in header] for r in data)]
     elif isinstance(data, list) and data and all(isinstance(r, list) for r in data):
         rows = data

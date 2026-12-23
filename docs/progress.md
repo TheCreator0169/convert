@@ -5,7 +5,9 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.13 built from `2477d4f`, not published (2026-12-23): nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. The user tests the installer next.
+**v0.2.14 coded, not built (2026-12-23): files that failed or looked wrong.** Items 14 to 25 of `update-futures-Opus-5.6.md`; tests in `test_v0214_media.py`, `test_v0214_docs.py`, `test_v0214_window.py`.
+
+**v0.2.13 PUBLISHED 2026-12-23: nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. Built from `2477d4f`, release at `0b189ba`, CI green: 656 tests, 12 skipped; download and signature checked with the app's code.
 
 **v0.2.11 done (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, PUBLISHED 2026-12-11 (release v0.2.11, `3f8f949`, CI green: 589 tests, 10 skipped, download and signature checked with the app's code).
 
@@ -24,7 +26,7 @@ Plan (order; tests after each step; commit/build/publish only on the user's word
 
 **v0.2.7 built, published (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
 
-**Latest published release: v0.2.12** (see the v0.2.12 entry above; CI green).
+**Latest published release: v0.2.13** (see the v0.2.13 entry above; CI green).
 
 **v0.2.6 done (2026-12-11): audit release. Committed and built locally, pushed, published.**
 - Security: HTML input can no longer read a local file through a background; RTF nesting capped at 1000; ffconcat playlists refused; the elevated PowerShell steps load system modules only.

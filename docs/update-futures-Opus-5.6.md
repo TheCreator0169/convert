@@ -1,6 +1,6 @@
 # Update futures - Opus 5.6
 
-Written 2026-12-23 after a full review of v0.2.12 (commit `fad0bb3`). Items 1 to 13 (v0.2.13) are coded and built, not published; the rest is a plan.
+Written 2026-12-23 after a full review of v0.2.12 (commit `fad0bb3`). Items 1 to 13 (v0.2.13) are published, items 14 to 25 (v0.2.14) are coded; the rest is a plan.
 
 **How it was reviewed.** Four Sonnet agents (documents, media, window, installer and security) and one Haiku agent
 (tests, docs). Opus re-checked the most serious findings.
@@ -65,7 +65,7 @@ Every fix gets one test that fails without it.
 - QSV and AMF encoders: needs a PC that has them.
 - Splitting `ui.py` (1,070 lines): works today, no user benefit. Not planned.
 
-## Decisions for the user
+## Decisions for the user (both answered yes, 2026-12-23)
 
 - **A (blocks item 2).** Recycle Bin on, video to MP3 or GIF: keep the original video? Advice: yes, with a neutral note, not a red one.
 - **B (blocks item 24).** Convert pressed again after a partial failure: redo only the failed files? Advice: yes, if format and options did not change.

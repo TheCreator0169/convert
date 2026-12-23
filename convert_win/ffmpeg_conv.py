@@ -15,6 +15,15 @@ BITMAP_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}  # p
 FIT_BYTES = 25_000_000  # the "MP4 (25 MB max)" target: what mail and chat services usually accept
 FIT_AUDIO_K = 96
 DAMAGED = "ffmpeg reported errors in this file, the output may be incomplete"
+HDR = "HDR video: colours may look different"
+# sample rates each encoder accepts; a rate not listed goes up to the next one, or down to the last
+_MPEG = (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
+RATES = {"libmp3lame": _MPEG, "libvorbis": _MPEG, "wmav2": _MPEG, "libopus": (8000, 12000, 16000, 24000, 48000),
+         "mp2": _MPEG[3:], "ac3": _MPEG[6:]}
+MP2_LOW = (32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)  # kbit/s below 32000 Hz
+MP2_HIGH = (32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384)
+# libopus takes these layouts only: without the filter a 5.1(side) source fails
+OPUS_LAYOUTS = ["-af", "aformat=channel_layouts=mono|stereo|3.0|quad|5.0|5.1|6.1|7.1"]
 
 
 class Partial(str):
@@ -66,7 +75,24 @@ def _quality_args(enc, crf):
     return ["-crf", str(crf)]
 
 
-def _audio_args(fmt, o):
+def _fit_audio(codec, kbps, hz, ch):
+    """The bitrate closest to the one asked that the encoder accepts at this rate and channel count."""
+    if codec == "libopus":
+        return min(kbps, 256 * ch)
+    if codec == "mp2":
+        table = MP2_LOW if hz and hz < 32000 else MP2_HIGH
+        return max((t for t in table if t <= kbps), default=table[0])
+    if codec == "ac3" and ch > 3:
+        return max(kbps, 48)
+    if codec == "libvorbis":  # limits per channel, found by trying
+        low, high = next((lo, hi) for top, lo, hi in ((8000, 8, 42), (12000, 12, 50), (16000, 16, 100), (24000, 16, 90),
+                                                      (32000, 30, 190), (48000, 32, 240)) if (hz or 48000) <= top)
+        floor = low * 3 // 2 if ch == 2 else low * ch  # a stereo pair needs less than twice mono
+        return min(max(kbps, floor), high * ch)
+    return kbps
+
+
+def _audio_args(fmt, o, src_hz=0, src_ch=0):
     c = fmt.codec
     deep = o["bit_depth"] == 24
     if c == "pcm":
@@ -78,24 +104,29 @@ def _audio_args(fmt, o):
             a += ["-bits_per_raw_sample", "24"]
     else:
         a = ["-c:a", c]
-        if c in LOSSY:
-            a += ["-b:a", f"{o['bitrate']}k"]
-    if o["sample_rate"]:
-        a += ["-ar", str(o["sample_rate"])]
+    hz = o["sample_rate"] or src_hz
+    rate = next((r for r in RATES[c] if r >= hz), RATES[c][-1]) if hz and c in RATES else hz
+    if c in LOSSY:
+        a += ["-b:a", f"{_fit_audio(c, o['bitrate'], rate, o['channels'] or src_ch or 2)}k"]
+    if c == "libopus":
+        a += OPUS_LAYOUTS
+    if o["sample_rate"] or rate != hz:
+        a += ["-ar", str(rate)]
     if o["channels"]:
         a += ["-ac", str(o["channels"])]
     return a
 
 
-def build_args(ffmpeg, src, dst, kind, fmt, opts, have=frozenset()):
-    """Argument list for one conversion. kind is "audio" or "video"; opts is the option dict for it."""
+def build_args(ffmpeg, src, dst, kind, fmt, opts, have=frozenset(), subs=(), source=(0, 0), odd=False):
+    """Argument list for one conversion. kind is "audio" or "video"; opts is the option dict for it. From the input:
+    subs its subtitle codecs, source (Hz, channels) of the sound, odd whether the picture has an odd side."""
     # -protocol_whitelist file: a path that looks like a URL must never make ffmpeg touch the network
     head = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", src]
     if kind == "audio":
         track = opts["audio_track"] - 1
         # Ogg files (Opus, Vorbis) keep title and artist on the audio stream, not on the file
         meta = f"0:s:a:{track}" if str(src).lower().endswith((".opus", ".ogg", ".oga")) else "0"
-        return head + ["-vn", "-map", f"0:a:{track}", "-map_metadata", meta] + _audio_args(fmt, opts) + [dst]
+        return head + ["-vn", "-map", f"0:a:{track}", "-map_metadata", meta] + _audio_args(fmt, opts, *source) + [dst]
     if fmt.id == "gif":
         vf = (f"fps={max(1, opts['fps'])},scale='min({opts['width']},iw)':-1:flags=lanczos,"
               "split[a][b];[a]palettegen[p];[b][p]paletteuse")
@@ -112,36 +143,69 @@ def build_args(ffmpeg, src, dst, kind, fmt, opts, have=frozenset()):
             args += ["-tag:v", "hvc1"]
         if enc == "libaom-av1":
             args += ["-cpu-used", "6"]
+    prores = codec == "prores_ks"  # 4:2:2 needs an even width only, 4:2:0 both sides even
     if opts["height"]:
-        args += ["-vf", f"scale=-2:'min(ih,{opts['height']})'"]
+        h = f"min(ih,{opts['height']})"
+        args += ["-vf", f"scale=-2:'trunc({h}/2)*2'" if odd and not prores else f"scale=-2:'{h}'"]
+    elif odd:
+        args += ["-vf", "scale=trunc(iw/2)*2:" + ("ih" if prores else "trunc(ih/2)*2")]
     if opts["fps"]:
         args += ["-r", str(opts["fps"])]
     if opts["keep_audio"]:
         a = {"libvpx-vp9": "libopus", "prores_ks": "pcm_s16le"}.get(codec, "aac")
         args += ["-map", f"0:a:{opts['audio_track'] - 1}?", "-c:a", a] + ([] if a == "pcm_s16le" else ["-b:a", "192k"])
+        if a == "libopus":
+            args += OPUS_LAYOUTS
     else:
         args += ["-an"]
     if opts["subtitles"]:
-        args += ["-map", "0:s?", "-c:s", SUB_CODEC.get(fmt.ext, "copy")]
+        args += ["-map", "0:s?"]
+        if fmt.ext == "mkv" and "mov_text" in subs:  # Matroska cannot hold mov_text
+            for i, s in enumerate(subs):
+                args += [f"-c:s:{i}", "srt" if s == "mov_text" else "copy"]
+        else:
+            args += ["-c:s", SUB_CODEC.get(fmt.ext, "copy")]
     if fmt.ext in ("mp4", "mov"):
         args += ["-movflags", "+faststart"]
     return args + [dst]
 
 
-def _probe(ffmpeg, src):
-    """(audio track count, subtitle codec names) of the input."""
+def _listing(ffmpeg, src):
+    """What ffmpeg prints about the input: its length and one line per stream."""
     # no output file: ffmpeg lists the streams on stderr and exits 1, which is fine here
-    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
+    return run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)[2]
+
+
+def _probe(err):
+    """(audio track count, subtitle codec names) in a _listing()."""
     audio = len(re.findall(r"^\s+Stream #0:\d+\S*: Audio:", err, re.M))
     return audio, re.findall(r"^\s+Stream #0:\d+\S*: Subtitle: (\w+)", err, re.M)
 
 
-def _pictures(ffmpeg, src):
-    """(video track count, attached picture count) of the input."""
-    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
+def _pictures(err):
+    """(video track count, attached picture count) in a _listing()."""
     lines = re.findall(r"^\s+Stream #0:\d+\S*: Video:.*", err, re.M)
     covers = sum("(attached pic)" in ln for ln in lines)
     return len(lines) - covers, covers
+
+
+def _source_audio(err, track):
+    """(Hz, channel count) of one audio track; 0 for what cannot be read."""
+    lines = re.findall(r"^\s+Stream #0:\d+\S*: Audio:.*", err, re.M)
+    m = re.search(r", (\d+) Hz, ([^,\n]+)", lines[track - 1]) if 0 < track <= len(lines) else None
+    if not m:
+        return 0, 0
+    layout = m[2].strip().split("(")[0]
+    n = re.match(r"(\d+)(?:\.(\d+)| channels)", layout)
+    return int(m[1]), int(n[1]) + int(n[2] or 0) if n else {"mono": 1, "quad": 4}.get(layout, 2)
+
+
+def _source_video(err):
+    """(odd width or height, HDR) of the first real video track."""
+    lines = re.findall(r"^\s+Stream #0:\d+\S*: Video:.*", err, re.M)
+    line = next((ln for ln in lines if "(attached pic)" not in ln), "")
+    m = re.search(r", (\d+)x(\d+)\b", line)
+    return bool(m) and bool(int(m[1]) % 2 or int(m[2]) % 2), "smpte2084" in line or "arib-std-b67" in line
 
 
 def _subtitles(ffmpeg, src, dst, kind, cancel):
@@ -158,7 +222,7 @@ def _subtitles(ffmpeg, src, dst, kind, cancel):
         if str(src).lower().endswith(".ass") and not str(dst).lower().endswith(".ass"):
             warn = "the ASS styling was not carried over"
     else:
-        _, subs = _probe(ffmpeg, src)
+        _, subs = _probe(_listing(ffmpeg, src))
         if not subs:
             raise RuntimeError("this video has no subtitle track")
         if subs[0] in BITMAP_SUBS:
@@ -180,17 +244,17 @@ def fit_bitrate(seconds, audio_k):
     kbps = int(FIT_BYTES * 8 * 0.93 / seconds / 1000) - audio_k
     if kbps < 100:
         raise RuntimeError(f"this video is too long to fit in {FIT_BYTES // 1_000_000} MB")
-    return kbps
+    return min(kbps, 20_000)  # a few frames would ask for more than the encoder can take
 
 
 def _fit(ffmpeg, src, dst, opts, cancel):
     """H.264 at the bitrate its length allows. The result is checked: one retry lower, then it is an error."""
-    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
-    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    listing = _listing(ffmpeg, src)
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", listing)
     seconds = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
     if seconds <= 0:
         raise RuntimeError("the length of this video cannot be read")
-    n_audio, subs = _probe(ffmpeg, src)
+    n_audio, subs = _probe(listing)
     audio = opts["keep_audio"] and n_audio > 0
     if audio and opts["audio_track"] > n_audio:
         raise RuntimeError(f"audio track {opts['audio_track']} not found: the file has {n_audio}")
@@ -213,11 +277,13 @@ def _fit(ffmpeg, src, dst, opts, cancel):
     else:
         raise RuntimeError(f"could not get under {FIT_BYTES // 1_000_000} MB")
     dropped = (["only one audio track was kept"] if audio and n_audio > 1 else []) + (["subtitles were dropped"] if subs else [])
-    videos = _pictures(ffmpeg, src)[0]
+    videos = _pictures(listing)[0]
     if videos > 1:
         dropped.append(f"{videos} video tracks, only the first was kept")
     if n_audio and not audio:
         dropped.append("the sound was left out")
+    if _source_video(listing)[1]:
+        dropped.append(HDR)
     if _damaged(err):
         dropped.append(DAMAGED)
     # always a warning: the original has more quality and must not go to the Recycle Bin
@@ -238,7 +304,8 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
         return _subtitles(ffmpeg, src, dst, kind, cancel)
     if fmt.id == "mp4-25mb":
         return _fit(ffmpeg, src, dst, opts, cancel)
-    n_audio, subs = _probe(ffmpeg, src)
+    listing = _listing(ffmpeg, src)
+    n_audio, subs = _probe(listing)
     video = kind == "video" and fmt.id != "gif"
     uses_audio = kind == "audio" or (video and opts["keep_audio"])
     track = opts["audio_track"] if uses_audio else 1  # the gif options have none
@@ -254,7 +321,7 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
             out.append("picture subtitles cannot go in " + fmt.ext.upper() + ", they were dropped (MKV keeps them)")
         elif not opts["subtitles"]:
             out.append("subtitles were dropped")
-    videos, covers = _pictures(ffmpeg, src)
+    videos, covers = _pictures(listing)
     implied = []
     if kind == "audio" and videos:
         implied.append("only the sound was converted")
@@ -268,11 +335,15 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
         elif fmt.id == "gif" and not out:
             implied.append("a GIF has less quality")
     have = usable_encoders(ffmpeg) if kind == "video" else frozenset()
-    args = build_args(ffmpeg, src, dst, kind, fmt, opts, have)
+    odd, hdr = _source_video(listing) if kind == "video" else (False, False)
+    if hdr and fmt.codec != "prores_ks":  # ProRes keeps 10 bits
+        out.append(HDR)
+    extra = {"subs": subs, "odd": odd, "source": _source_audio(listing, track) if kind == "audio" else (0, 0)}
+    args = build_args(ffmpeg, src, dst, kind, fmt, opts, have, **extra)
     rc, _, err = run(args, cancel)
     if rc and "-c:v" in args and any(h in args[args.index("-c:v") + 1] for h in ("nvenc", "qsv", "amf")):
         # a hardware encoder has size and format limits ffmpeg only reports at encode time (NVENC refuses tiny frames)
-        rc, _, err = run(build_args(ffmpeg, src, dst, kind, fmt, {**opts, "hw": False}, have), cancel)
+        rc, _, err = run(build_args(ffmpeg, src, dst, kind, fmt, {**opts, "hw": False}, have, **extra), cancel)
         if not rc:
             out.append("the hardware encoder failed on this video, the software encoder was used")
     if rc:
