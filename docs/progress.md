@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.15 coded 2026-12-23: installer, access, CI.** Items 26 to 31 of `update-futures-Opus-5.6.md`; tests in `test_v0215.py`. 703 tests pass (1 skipped). Not run for real: the elevated setup steps, a second launch while Convert runs as administrator, the new CI build step (only a push shows it).
+**v0.2.15 built from `f46637e`, not published (2026-12-23): installer, access, CI.** Items 26 to 31 of `update-futures-Opus-5.6.md`; tests in `test_v0215.py`. 703 tests pass (1 skipped). Not run for real: the elevated setup steps, a second launch while Convert runs as administrator, the new CI build step (only a push shows it).
 
 **v0.2.14 PUBLISHED 2026-12-23: files that failed or looked wrong.** Items 14 to 25 of `update-futures-Opus-5.6.md`; tests in `test_v0214_media.py`, `test_v0214_docs.py`, `test_v0214_window.py`. Built from `f3991a1`, release at `f7a1f88`, CI green: 694 tests, 12 skipped; download and signature checked with the app's code.
 

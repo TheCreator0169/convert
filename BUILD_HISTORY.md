@@ -371,3 +371,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Files that failed or looked wrong (items 14 to 25 of `docs/update-futures-Opus-5.6.md`).
 - Tests in source mode: 694, 1 skipped, all pass. Frozen smoke test passed. Frozen exe also checked on an odd-sized video, MP4 subtitles to MKV, 5.1(side) to Opus, a 1-frame video under 25 MB, HDR, MPO, a wide picture to PDF, a French CSV, a TXT with control characters, `--cli` without a file.
 - Not verified: install over v0.2.13, the Explorer menu, the window of the frozen exe, CI.
+
+## v0.2.15 (2026-12-23)
+
+- Built with `build.ps1 v0.2.15` from commit `f46637e`. Not published yet.
+- Convert.exe sha256 `4a596ef012db23f4bea80672c7dea93d45dc8165b1bcb9a936f646fdfd879f1f`.
+- Convert-Setup-v0.2.15.exe sha256 `f12e599116c25ad4a6494e58c95b736795e64e5008d8ec08a59765e41ba012fa`.
+- Installer, access, CI (items 26 to 31 of `docs/update-futures-Opus-5.6.md`).
+- Tests in source mode: 703, 1 skipped, all pass. Frozen smoke test passed. Frozen exe also checked: an old update file is deleted at start, a second launch hands over and exits 0.
+- Not verified: the install, unticking the Windows 11 menu, a second launch while Convert runs as administrator, the CI build of the menu DLL. The user's PC still had v0.2.13 installed at build time, so the v0.2.14 setup was not tested there.
