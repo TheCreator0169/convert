@@ -1,4 +1,5 @@
 """Images through Pillow (HEIC and AVIF through plugins). Multi-frame input is kept for PDF, TIFF, GIF and WebP."""
+import io
 import shutil
 import tempfile
 from pathlib import Path
@@ -85,7 +86,33 @@ def _open(src):
     return im
 
 
+def _to_rgb(im):
+    """CMYK to sRGB through the embedded profile; plain conversion without one, or with a broken one."""
+    from PIL import ImageCms
+
+    out, icc = None, im.info.get("icc_profile")
+    if icc:
+        try:
+            out = ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(io.BytesIO(icc)),
+                                            ImageCms.createProfile("sRGB"), outputMode="RGB")
+        except (ImageCms.PyCMSError, OSError):
+            pass
+    out = out or im.convert("RGB")
+    out.info.pop("icc_profile", None)  # the CMYK profile must not be saved with RGB pixels
+    return out
+
+
 def _prep(im, fmt, opts):
+    # 16-bit grey: a plain convert() clips it to white. PNG, TIFF, HEIC and JPEG XL can hold the 16 bits.
+    if fmt.id not in ("png", "tiff", "heic", "jxl") and im.mode.startswith("I"):
+        wide = im.convert("I")
+        low, high = wide.getextrema()
+        if im.mode != "I" or (low >= 0 and 255 < high <= 65535):  # "I" alone does not say its depth
+            im = wide.point(lambda v: v * (1 / 256)).convert("L")
+    if im.mode == "I;16B" and fmt.id == "heic":
+        im = im.convert("I").convert("I;16")  # HEIF refuses big-endian, and a direct convert() clips to 255
+    if im.mode == "CMYK" and fmt.id != "tiff":
+        im = _to_rgb(im)
     if opts["max_size"]:
         im.thumbnail((opts["max_size"], opts["max_size"]))
     if fmt.id in NO_ALPHA and im.mode in ("RGBA", "LA", "P", "PA"):
@@ -179,8 +206,6 @@ def convert_stills(src, fmt, opts, cancel, new_path):
 
 def pdf_page(src, opts):
     """The picture as a one-page PDF in memory, upright and flattened on white, for the merge."""
-    import io
-
     with _open(src) as im:
         page = _prep(ImageOps.exif_transpose(im), MERGE, opts)
         out = io.BytesIO()

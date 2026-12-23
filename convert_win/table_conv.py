@@ -90,9 +90,9 @@ def convert(src, dst, fmt, opts, cancel=None):
         raise RuntimeError(f"already a {fmt.label} file")
     warnings = []
     if fmt.id == "json":
-        data = _csv_to_json(_read(src), warnings).encode("utf-8")
+        data = _csv_to_json(_read(src, warnings), warnings).encode("utf-8")
     else:
-        data = _json_to_csv(_read(src), warnings).encode("utf-8-sig")  # the BOM makes Excel read the accents
+        data = _json_to_csv(_read(src, warnings), warnings).encode("utf-8-sig")  # the BOM makes Excel read the accents
     if cancel is not None and cancel.is_set():
         raise Cancelled()
     Path(dst).write_bytes(data)

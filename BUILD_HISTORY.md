@@ -75,7 +75,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Not verified: Cancel and the error list in the frozen window (no GUI automation here: the user's test), install, right-click and uninstall with this installer, hardware encoders, SmartScreen (not signed).
 
 
-## v0.1.6 (2026-11-19, not tagged, not published)
+## v0.1.6 (2026-11-19, tagged, published)
 
 - Commits `c8189db` (feature), `242364b` (a video file also offers the audio formats: found by the user in the window, the first build only had it in `--cli`), then the history. Rebuilt with `build.ps1 v0.1.6`; the first build was never published.
 - Convert.exe sha256 `cc91d0732597a31ebdc7cd0b144ce399e00753407f0d923a16865cea9ed5d78a`.
@@ -85,7 +85,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Frozen `--cli` in a temp profile on a 2-audio-track MKV: mp3, mp4, mp4-hevc (output checked: hevc + aac) and wma all exit 0; runtime log has no errors; no Convert process left.
 - Not verified: the new options in the frozen window, subtitles in the frozen build, hardware encoders, install, right-click and uninstall with this installer, SmartScreen (not signed).
 
-## v0.1.7 (2026-11-19, not tagged, not published)
+## v0.1.7 (2026-11-19, tagged, published 2026-11-19)
 
 - Commit `85397d5` (feature), then the history commit. Built with `build.ps1 v0.1.7`, which now runs `tools/smoke_frozen.py` before the installer is made.
 - Convert.exe sha256 `64655a85796d2771e57cce3753779b43e2af060183bc0d57e79a499b274395ae`.
@@ -105,7 +105,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Frozen smoke test (inside the build, and rerun by hand): image to WebP, txt to PDF, md to DOCX, DOCX to PDF, PDF to PNG and TXT, MP4 to MP3, MKV and GIF all exit 0; runtime log frozen and free of errors; no Convert process left.
 - Not verified: the link fix in the frozen exe (no link privilege here), the window, install, right-click and uninstall with this installer, hardware encoders, SmartScreen (not signed).
 
-## v0.1.9 (2026-11-19, not tagged, not published)
+## v0.1.9 (2026-11-19, tagged, published 2026-11-19)
 
 - Commit `97bfe35` (installer and version), then the history. Built with `build.ps1 v0.1.9`.
 - Convert.exe sha256 `6106b2014674af3183268165f9805a331d052bfed14be8219188c41caaa35b59`.
@@ -123,7 +123,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Verified: the installer compiles, frozen smoke test inside the build passed.
 - Not verified: how the finish page looks (text may be cut off), the ffmpeg detection in a real wizard run, install and upgrade round trip with this setup.
 
-## v0.1.11 (2026-11-19, not tagged, not published)
+## v0.1.11 (2026-11-19, tagged, published 2026-11-19)
 
 - Commits `f76673e` (smaller window, landscape drop box, restyled select), `2c6202a` (tiles, automatic height, version) and `780d553` (Advanced: labels without a dark box, selects and number fields styled like Convert to). and `5ba697a` (bottom row: no gap under the progress bar, Clear as big as Convert, version centred; hidden while the result buttons show). Rebuilt after each: earlier v0.1.11 hashes are gone, none was published. Last rebuild: window title is just "Convert" (`edca630`). Tests: 168, 1 skipped. Built with `build.ps1 v0.1.11`.
 - Convert.exe sha256 `c31f8c093dc930ac0450ef7b381c0b4a173f70f253225e84e733a43dd4d3a7e8`.
@@ -133,7 +133,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Measured by grabbing the real window (native platform, 440 px): empty 314 px high, 1 file 406, 5 files 454, 13 files 524, with Advanced open 556.
 - Not verified: how it looks on the user's screen (DPI scaling above 100% may widen the window), the frozen window itself, the install and upgrade round trip with this setup (installer script unchanged since v0.1.10), hardware encoders, SmartScreen.
 
-## v0.1.12 (2026-11-19, not tagged, not published)
+## v0.1.12 (2026-11-19, tagged, published 2026-11-19)
 
 - Commit `5ae128e`, then the history. Built with `build.ps1 v0.1.12`. Fixes from the user's test of v0.1.11.
 - Convert.exe sha256 `de30c47866dc4c27a54854e4ab06d55b25132b6f8cb47a4f251d774088e1aa9e`.
@@ -143,7 +143,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Measured on the real window: Advanced off, on, off again: 387, 433, 387 px high, names visible in the first and last; after Clear the window is 291 px and the bar value 0.
 - Not verified: how it looks on the user's screen, the frozen window itself, install and upgrade with this setup.
 
-## v0.1.13 (2026-11-19, not tagged, not published)
+## v0.1.13 (2026-11-19, tagged, published 2026-11-19)
 
 - Commits `11686c4` and `6d13974`, then the history. Built with `build.ps1 v0.1.13`.
 - Convert.exe sha256 `6085edc1a8f8f50d2d39d45b489c5395fc6d23e32c22033eb3bf1b633ddeeae0`.
@@ -154,7 +154,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Measured: the notice is 17 px high and the window grows from 291 to 314 px while it shows; it takes no room while hidden; aligned right.
 - Not verified: the notice in the frozen window (the real network answer is "no newer release", so it stayed hidden), a corporate proxy, how it looks on the user's screen, install and upgrade with this setup.
 
-## v0.1.14 (2026-11-19, not tagged, not published)
+## v0.1.14 (2026-11-19, tagged, published 2026-11-19)
 
 - Commit `77805d3`, then the history. Built with `build.ps1 v0.1.14`.
 - Convert.exe sha256 `dac322330fb393077d41450076c8091e08045ad4dc65afb80485deda4b6b7a98`.
@@ -288,7 +288,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.6 (2026-12-11)
 
-- Built with `build.ps1 v0.2.6` from commit `b9dd20c`. The audit release. Not published.
+- Built with `build.ps1 v0.2.6` from commit `b9dd20c`. The audit release. Published 2026-12-11.
 - Convert.exe sha256 `e1f3d85099ee301305eca3785a08502d818c317842f2fedb9bffa69f82e9d2c5`.
 - Convert-Setup-v0.2.6.exe sha256 `30d20203cf73a28fcf6c4b0abe3eaa0c2b2bda7895fb27c78629cccc333dd19b`.
 - Security: an HTML file could read a local picture into the PDF through a background (fixed); RTF nesting capped at 1000; ffconcat playlists refused; the elevated PowerShell steps load system modules only.
@@ -300,7 +300,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.7 (2026-12-11)
 
-- Built with `build.ps1 v0.2.7` from commit `96e0d63`. Not published.
+- Built with `build.ps1 v0.2.7` from commit `96e0d63`. Published 2026-12-11.
 - Convert.exe sha256 `84e8c3d00f1405157e99d42879938a834e5560d3f05c1c508494d88c411f6522`.
 - Convert-Setup-v0.2.7.exe sha256 `b45ec7c171e11e3125f5fbafac867219ee31baa86202fbaabf67bc691026e6f1`.
 - Added: in the installed app, a click on the update line downloads that release's installer and its `.sig`, runs it only if signed with the release key (`tools\release_sign.ps1`, version included), closes Convert and starts the installer. Any failure opens the release page.
@@ -310,7 +310,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.8 (2026-12-11)
 
-- Built with `build.ps1 v0.2.8` from commit `2232372`. Not published.
+- Built with `build.ps1 v0.2.8` from commit `2232372`. Published 2026-12-11.
 - Convert.exe sha256 `128fcba604417191ce7e12952f2983064dcad9e8342ad2d84adee4aa07d5c19a`.
 - Convert-Setup-v0.2.8.exe sha256 `e7d8645d57112ff6101b33e2daf92e68f12ff957d482f819dfb015688970c6b2`.
 - Added: when ffmpeg is missing and winget exists, one installer page offers to install it (box ticked; never in a silent run; `/ffmpegpage=1` shows it anyway). Convert also looks for tools in the WinGet Links folder, so a fresh install is found without signing in again.
@@ -319,7 +319,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.9 (2026-12-11)
 
-- Built with `build.ps1 v0.2.9` from commit `398f9fa`. Not published.
+- Built with `build.ps1 v0.2.9` from commit `398f9fa`. Published 2026-12-11.
 - Convert.exe sha256 `cc55af2c9fea23c28ac0579ab4d978f1403e10107b9643449b03d83426aa2d47`.
 - Convert-Setup-v0.2.9.exe sha256 `0fbcad6cb9c386a118d1371a36427f3aea7db6342c919daa21d6c50feb699422`.
 - Added: SVG, ICO, PSD, TGA, JPEG 2000 input; ICO output; EPUB and CBZ input; SRT/VTT/ASS subtitles (also extracted from videos); several images or PDFs into one PDF.
@@ -329,7 +329,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.10 (2026-12-11)
 
-- Built with `build.ps1 v0.2.10` from commit `e1e98f7`. Not published.
+- Built with `build.ps1 v0.2.10` from commit `e1e98f7`. Published 2026-12-11.
 - Convert.exe sha256 `ee1a6737870a64bb63dd108b4f4192a395d3ded7dfd70a819fe24cf03e820f05`.
 - Convert-Setup-v0.2.10.exe sha256 `61a2e5fd84e8f9f456940853baf8813c41df0702515001dcdad66b10db88e0fc`.
 - The update line stays: the release page found is kept in settings.json and shown at every launch until installed.
@@ -338,7 +338,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.11 (2026-12-11)
 
-- Built with `build.ps1 v0.2.11` from commit `a9bc617`. Not published.
+- Built with `build.ps1 v0.2.11` from commit `a9bc617`. Published 2026-12-11.
 - Convert.exe sha256 `1bc77b84d48d64dd60195a870e453e74c8b9960beaac643a82154be1cff6719e`.
 - Convert-Setup-v0.2.11.exe sha256 `394e30c3875c58156c70e1df9cd6dfa2f12ba28bcec563662869900b6e9e54fe`.
 - A stopped setup leaves the app working: the runtime is in `_internal-0.2.11`, Convert.exe is replaced last.
@@ -347,7 +347,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.12 (2026-12-11)
 
-- Built with `build.ps1 v0.2.12` from commit `6809937`. Not published.
+- Built with `build.ps1 v0.2.12` from commit `6809937`. Published 2026-12-11.
 - Convert.exe sha256 `920c95bd4327e058247d97d8d7b7c5f50025f1dcc4b9eccd03f456a55df370f2`.
 - Convert-Setup-v0.2.12.exe sha256 `72a7e0d06b299bbacd8b0a4c08867554c8ccc181c33ecc32973efa013034b21d`.
 - Installs to Program Files with an administrator prompt and removes the per-user install. PDF to DOCX, MP4 under 25 MB, CSV and JSON, JPEG XL.

@@ -14,6 +14,17 @@ SUB_CODEC = {"mp4": "mov_text", "mov": "mov_text", "webm": "webvtt"}  # mkv keep
 BITMAP_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}  # pictures, cannot become text
 FIT_BYTES = 25_000_000  # the "MP4 (25 MB max)" target: what mail and chat services usually accept
 FIT_AUDIO_K = 96
+DAMAGED = "ffmpeg reported errors in this file, the output may be incomplete"
+
+
+class Partial(str):
+    """A note about loss the chosen target implies: the original is kept, but it is not a warning."""
+
+
+def _damaged(err):
+    """True when a successful run still wrote errors (`-v error`): a cut or damaged input."""
+    # SVT-AV1 writes its "Svt[info]:" banner straight to stderr whatever -v says
+    return any(ln.strip() and not ln.startswith("Svt[info]:") for ln in err.splitlines())
 
 
 @lru_cache(maxsize=1)
@@ -81,14 +92,17 @@ def build_args(ffmpeg, src, dst, kind, fmt, opts, have=frozenset()):
     # -protocol_whitelist file: a path that looks like a URL must never make ffmpeg touch the network
     head = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", src]
     if kind == "audio":
-        return head + ["-vn", "-map", f"0:a:{opts['audio_track'] - 1}", "-map_metadata", "0"] + _audio_args(fmt, opts) + [dst]
+        track = opts["audio_track"] - 1
+        # Ogg files (Opus, Vorbis) keep title and artist on the audio stream, not on the file
+        meta = f"0:s:a:{track}" if str(src).lower().endswith((".opus", ".ogg", ".oga")) else "0"
+        return head + ["-vn", "-map", f"0:a:{track}", "-map_metadata", meta] + _audio_args(fmt, opts) + [dst]
     if fmt.id == "gif":
         vf = (f"fps={max(1, opts['fps'])},scale='min({opts['width']},iw)':-1:flags=lanczos,"
               "split[a][b];[a]palettegen[p];[b][p]paletteuse")
-        return head + ["-an", "-vf", vf, "-loop", "0", dst]
+        return head + ["-map", "0:V:0", "-an", "-vf", vf, "-loop", "0", dst]  # V: never an attached picture
     codec = fmt.codec
     q = {"high": 0, "medium": 1, "low": 2}.get(opts["video_quality"], 1)
-    args = head + ["-map", "0:v:0"]
+    args = head + ["-map", "0:V:0"]
     if codec == "prores_ks":
         args += ["-c:v", codec, "-profile:v", "2", "-pix_fmt", "yuv422p10le"]
     else:
@@ -122,6 +136,14 @@ def _probe(ffmpeg, src):
     return audio, re.findall(r"^\s+Stream #0:\d+\S*: Subtitle: (\w+)", err, re.M)
 
 
+def _pictures(ffmpeg, src):
+    """(video track count, attached picture count) of the input."""
+    _, _, err = run([ffmpeg, "-hide_banner", "-protocol_whitelist", "file", "-i", src], timeout=PROBE_TIMEOUT)
+    lines = re.findall(r"^\s+Stream #0:\d+\S*: Video:.*", err, re.M)
+    covers = sum("(attached pic)" in ln for ln in lines)
+    return len(lines) - covers, covers
+
+
 def _subtitles(ffmpeg, src, dst, kind, cancel):
     """A subtitle file to another format, or the first subtitle track of a video."""
     charenc, warn = [], None
@@ -148,6 +170,8 @@ def _subtitles(ffmpeg, src, dst, kind, cancel):
     rc, _, err = run(args, cancel)
     if rc:
         raise RuntimeError("ffmpeg failed: " + err.strip()[-300:])
+    if _damaged(err):
+        warn = "; ".join(filter(None, [warn, DAMAGED]))
     return warn
 
 
@@ -175,7 +199,7 @@ def _fit(ffmpeg, src, dst, opts, cancel):
         # fewer bits look better on a smaller picture
         auto = 360 if rate < 400 else 480 if rate < 1000 else 720 if rate < 2500 else 0
         height = min(h for h in (auto, opts["height"]) if h) if auto or opts["height"] else 0
-        args = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", src, "-map", "0:v:0",
+        args = [ffmpeg, "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", src, "-map", "0:V:0",
                 "-c:v", "libx264", "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{rate}k", "-pix_fmt", "yuv420p"]
         args += ["-vf", f"scale=-2:'trunc(min(ih,{height})/2)*2'" if height else "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
         if opts["fps"]:
@@ -189,12 +213,20 @@ def _fit(ffmpeg, src, dst, opts, cancel):
     else:
         raise RuntimeError(f"could not get under {FIT_BYTES // 1_000_000} MB")
     dropped = (["only one audio track was kept"] if audio and n_audio > 1 else []) + (["subtitles were dropped"] if subs else [])
+    videos = _pictures(ffmpeg, src)[0]
+    if videos > 1:
+        dropped.append(f"{videos} video tracks, only the first was kept")
+    if n_audio and not audio:
+        dropped.append("the sound was left out")
+    if _damaged(err):
+        dropped.append(DAMAGED)
     # always a warning: the original has more quality and must not go to the Recycle Bin
     return "; ".join([f"compressed to fit {FIT_BYTES // 1_000_000} MB", *dropped])
 
 
 def convert(src, dst, kind, fmt, opts, cancel=None):
-    """Returns a warning string when audio tracks or subtitles were left out, else None."""
+    """Returns a warning string when part of the input was lost, a Partial when only the chosen target implies it,
+    else None."""
     ffmpeg = find_tool("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg not found: install it (winget install Gyan.FFmpeg) and restart Convert")
@@ -222,6 +254,19 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
             out.append("picture subtitles cannot go in " + fmt.ext.upper() + ", they were dropped (MKV keeps them)")
         elif not opts["subtitles"]:
             out.append("subtitles were dropped")
+    videos, covers = _pictures(ffmpeg, src)
+    implied = []
+    if kind == "audio" and videos:
+        implied.append("only the sound was converted")
+    elif kind == "audio" and covers:
+        implied.append("the cover picture was left out")
+    elif kind == "video":
+        if videos > 1:
+            out.append(f"{videos} video tracks, only the first was kept")
+        if n_audio and not uses_audio:
+            implied.append("the sound was left out")
+        elif fmt.id == "gif" and not out:
+            implied.append("a GIF has less quality")
     have = usable_encoders(ffmpeg) if kind == "video" else frozenset()
     args = build_args(ffmpeg, src, dst, kind, fmt, opts, have)
     rc, _, err = run(args, cancel)
@@ -232,4 +277,8 @@ def convert(src, dst, kind, fmt, opts, cancel=None):
             out.append("the hardware encoder failed on this video, the software encoder was used")
     if rc:
         raise RuntimeError(f"ffmpeg failed: {err.strip().splitlines()[-1] if err.strip() else rc}")
-    return "; ".join(out) or None
+    if _damaged(err):
+        out.append(DAMAGED)
+    if out:
+        return "; ".join(out + implied)
+    return Partial("; ".join(implied)) if implied else None

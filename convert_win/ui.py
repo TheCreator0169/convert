@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication,
                                QMenu, QProgressBar, QPushButton, QSpinBox, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import settings, theme, update_check
-from .converter import _is_network_path, convert_file, describe, merge_files, scrub
+from .converter import KEPT, _is_network_path, convert_file, describe, merge_files, scrub
 from .formats import MERGE, file_type, option_key, outputs_for, output_fmt, picker_filter, selection_type
 from .process import Cancelled, find_tool
 from .version import CONVERT_VERSION
@@ -398,7 +398,7 @@ class Worker(QThread):
     def run(self):
         outs, errs, notes = [], [], []
         if self.fmt_id == MERGE.id:
-            self._merge(outs, errs)
+            self._merge(outs, errs, notes)
             self.done.emit([str(o) for o in outs], errs, notes)
             return
         for i, f in enumerate(self.files):
@@ -420,11 +420,11 @@ class Worker(QThread):
                 self.converted.emit(i)
         self.done.emit([str(o) for o in outs], errs, notes)
 
-    def _merge(self, outs, errs):
+    def _merge(self, outs, errs, notes):
         """One job for the whole list: every tile ends in the same state."""
         self.progress.emit(0, Path(self.files[0]).name)
         try:
-            outs += merge_files(self.files, self.options, self.cancel)
+            outs += merge_files(self.files, self.options, self.cancel, notes)
         except Cancelled:
             self.cancelled = True
         except Exception as e:
@@ -666,7 +666,7 @@ class Window(QWidget):
             self.pending += [str(p) for p in paths]
             self.msg.setText("New files will be added when the current batch ends.")
             return
-        before = len(self.files)
+        before, was = len(self.files), self._choice()
         skipped = []
         for p in paths:
             p = str(Path(p))
@@ -677,7 +677,7 @@ class Window(QWidget):
                 self.files.append(p)
         if len(self.files) > before:
             self._reset_bar()  # a new batch: the bar of the last one is stale
-        self._refresh()
+        self._refresh(was=was)
         if skipped and not self.msg.text():  # the ffmpeg and mixed-kinds messages come first
             names = ", ".join(skipped[:3]) + (", ..." if len(skipped) > 3 else "")
             self._say(f"Skipped (not a supported file type): {names}", "muted")
@@ -713,11 +713,11 @@ class Window(QWidget):
         """Drops one file. Blocked while a batch runs. The selection moves to the same index, or the previous tile."""
         if self.worker or not 0 <= row < len(self.files):
             return
-        fid = self.fmt.currentData()  # the format chosen now stays, if the rest still offers it
+        was = self._choice()  # the format chosen now stays, if the rest still offers it
         path = self.files.pop(row)
         self.states.pop(path, None)
         self.fail_msgs.pop(path, None)
-        self._refresh(keep=fid)
+        self._refresh(keep=was[1], was=was)
         if self.files:
             self.list.setCurrentRow(min(row, len(self.files) - 1))
 
@@ -764,8 +764,18 @@ class Window(QWidget):
     def _missing_ffmpeg(self):
         return any(file_type(f) in ("audio", "video", "sub") for f in self.files) and not find_tool("ffmpeg")
 
-    def _refresh(self, keep=None):
-        """Rebuilds the list and the format choice. `keep`: the format to keep if still offered (after a removal)."""
+    def _choice(self):
+        """What is picked now, taken before the list changes: (file kind, format, option group, option values)."""
+        kind = selection_type(self.files) if self.files else None
+        return kind, self.fmt.currentData(), self._group(), self._collect()
+
+    def _refresh(self, keep=None, was=None):
+        """Rebuilds the list and the format choice. `keep`: the format to keep if still offered (after a removal).
+        `was`: an earlier _choice(); its format and option values stay while the kind of file is the same."""
+        kind, fid, group, values = was or (None, None, None, {})
+        same = kind is not None and bool(self.files) and selection_type(self.files) == kind
+        if same:
+            keep = fid
         self.list.clear()
         self.list.close_hot = -1  # the pointer may be over a different tile now
         for f in self.files:
@@ -805,6 +815,8 @@ class Window(QWidget):
         self.open_btn.hide()
         self.logs_btn.hide()
         self._build_options()
+        if same and self.fmt.currentData() == fid and self._group() == group:
+            self._restore(values)  # into the fields only: nothing is saved before Convert
 
     # --- options -----------------------------------------------------------------------------------------------
     def _group(self):
@@ -865,6 +877,16 @@ class Window(QWidget):
                       else w.value())
         return out
 
+    def _restore(self, values):
+        for k, v in values.items():
+            w = self.opt_widgets[k]
+            if isinstance(w, QCheckBox):
+                w.setChecked(v)
+            elif isinstance(w, QComboBox):
+                w.setCurrentIndex(w.findData(v))
+            else:
+                w.setValue(v)
+
     # --- run ---------------------------------------------------------------------------------------------------
     def _start(self):
         group = self._group()
@@ -923,6 +945,7 @@ class Window(QWidget):
         if self.closing:  # a hidden window closing does not end the app by itself
             QApplication.instance().quit()
             return
+        was = self._choice()  # before the trashed originals leave the list; the fields stay usable during a run
         self.outs = outs
         self.bar.setRange(0, 1)
         self.bar.setValue(0 if w.cancelled else 1)
@@ -945,9 +968,9 @@ class Window(QWidget):
         self.save_error = ""
         if notes:
             text += "\n" + "\n".join(notes)
-        kind = "error" if errs or notes else "ok"
+        kind = "error" if errs or not all(KEPT in n for n in notes) else "ok"  # a loss the user asked for is not a failure
         pending, self.pending = self.pending, []
-        self._refresh()
+        self._refresh(was=was)
         before = len(self.files)
         self.add_files(pending)
         added = len(self.files) - before
@@ -989,14 +1012,21 @@ class Window(QWidget):
         super().closeEvent(e)
 
 
-def _forward(files):
-    """True if another Convert window is running and took the files."""
+def _forward(files, deadline=None):
+    """True if another Convert window is running and took the files. `deadline` (time.monotonic): how long to wait."""
+    deadline = deadline or time.monotonic() + 1
     s = QLocalSocket()
     s.connectToServer(PIPE)
     if not s.waitForConnected(300):
         return False
-    s.write(json.dumps(files).encode())
-    s.waitForBytesWritten(1000)
+    data = json.dumps(files).encode()
+    ok = s.write(data) == len(data)
+    # The bytes leave only when the other window reads them: closing before that loses the files.
+    while ok and s.bytesToWrite():
+        ok = s.waitForBytesWritten(max(0, int((deadline - time.monotonic()) * 1000)))  # never -1, which waits forever
+    if not ok or s.state() != QLocalSocket.ConnectedState:  # not handed over: a half message is bad JSON, ignored
+        s.abort()
+        return False
     s.disconnectFromServer()
     if s.state() != QLocalSocket.UnconnectedState:
         s.waitForDisconnected(1000)
@@ -1017,8 +1047,9 @@ def claim_first(name=PIPE):
 def run(files):
     app = QApplication(sys.argv[:1])
     if not claim_first():
-        for _ in range(100):  # the first instance may still be starting: wait for its pipe (10 s)
-            if _forward(files):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:  # the first instance may still be starting or busy
+            if _forward(files, deadline):
                 return 0
             QThread.msleep(100)
         # it never answered (crashed?): carry on as the first instance

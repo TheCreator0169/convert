@@ -10,6 +10,7 @@ from .formats import option_key, output_fmt, unique_path
 from .process import Cancelled
 
 log = logging.getLogger("convert")
+KEPT = ": original kept ("  # the window colours a note holding this as neutral, not as a warning
 
 
 def describe(e):
@@ -80,8 +81,9 @@ def _is_network_path(p):
 MAX_MERGE = 500
 
 
-def merge_files(files, options, cancel=None):
-    """All of `files` (pictures, or PDFs) into one new PDF beside the first. The originals are never trashed."""
+def merge_files(files, options, cancel=None, notes=None):
+    """All of `files` (pictures, or PDFs) into one new PDF beside the first. The originals are never trashed.
+    A damaged PDF is merged as far as it can be read, and named in `notes`."""
     sources = [Path(os.path.abspath(f)) for f in files]
     if len(sources) > MAX_MERGE:
         raise ValueError(f"too many files to merge (limit {MAX_MERGE})")
@@ -91,19 +93,24 @@ def merge_files(files, options, cancel=None):
     log.info("merge %d files into one pdf", len(sources))
     dst = unique_path(sources[0], "pdf", " merged")
     try:
-        pdf_conv.merge(sources, dst, lambda s: image_conv.pdf_page(s, options["image"]), cancel)
+        damaged = pdf_conv.merge(sources, dst, lambda s: image_conv.pdf_page(s, options["image"]), cancel)
     except BaseException:
         try:
             dst.unlink(missing_ok=True)
         except OSError as e:
             log.warning("partial output left behind: %s", scrub(e, dst))
         raise
+    for name in damaged:
+        log.warning("merge: %s is damaged", name)
+        if notes is not None:
+            notes.append(f"{name}: {pdf_conv.DAMAGED}")
     return [dst]
 
 
 def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=None):
     """`options` maps option group (audio, video, gif, image, doc, pdf) to its dict. Raises on failure.
-    Warnings go to the `notes` list. The original is trashed only when the output is complete (no warning)."""
+    Warnings go to the `notes` list. The original is trashed only when the output is complete (no warning).
+    A ffmpeg_conv.Partial also keeps it, with a neutral note (KEPT) and no warning."""
     notes = [] if notes is None else notes
     src = Path(os.path.abspath(src))  # absolute: a name starting with "-" or a "scheme:" prefix is never read as an option or URL
     refusal = _refusal(src)  # refused before is_file(), which would touch the network
@@ -146,10 +153,13 @@ def convert_file(src, fmt_id, options, trash_original=False, cancel=None, notes=
                 log.warning("partial output left behind: %s", scrub(e, dst))
             raise
         outs = [dst]
-    if warn:
+    partial = isinstance(warn, ffmpeg_conv.Partial)  # loss the chosen format implies: no warning, but keep the original
+    if warn and not partial:
         notes.append(f"{src.name}: {warn}")
         log.warning("%s: %s", src.name, scrub(warn, src))
-    if trash_original and warn:
+    if trash_original and partial:
+        notes.append(f"{src.name}{KEPT}{warn})")
+    elif trash_original and warn:
         notes.append(f"{src.name}: original kept")
     elif trash_original:
         try:

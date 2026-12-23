@@ -1,4 +1,5 @@
 """Documents: TXT, MD, HTML, RTF, DOCX, ODT, DOC (text only) in; PDF, DOCX, ODT, RTF, TXT, HTML out. Qt's text engine is the hub."""
+import codecs
 import html
 import re
 import zipfile
@@ -20,8 +21,14 @@ class _Doc(QTextDocument):
     """Loads data: resources only. Qt reads a local file for <body background>, CSS url() and cell backgrounds too,
     not only for <img>: an untrusted HTML file would put that file into the output."""
 
+    refused_picture = False  # a background or CSS url() picture was not loaded (<img> is seen by _strip_local_images)
+
     def loadResource(self, kind, name):
-        return super().loadResource(kind, name) if name.scheme() == "data" else None
+        if name.scheme() == "data":
+            return super().loadResource(kind, name)
+        if kind == QTextDocument.ImageResource.value:
+            self.refused_picture = True
+        return None
 
 
 def _strip_local_images(doc):
@@ -43,9 +50,32 @@ def _strip_local_images(doc):
         cur.setPosition(pos)
         cur.setPosition(pos + length, QTextCursor.KeepAnchor)
         cur.removeSelectedText()
+    return bool(spans)
 
 
-def _read(path):
+META_CHARSET = re.compile(rb"""<meta\s[^>]*?charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)""", re.I)
+BAD_TEXT = "some characters could not be read (damaged text encoding)"
+
+
+def _meta_charset(head):
+    """The codec of <meta charset=...> or http-equiv content-type, None when absent, unknown or not to be trusted."""
+    m = META_CHARSET.search(head)
+    if not m:
+        return None
+    try:
+        name = codecs.lookup(m[1].decode("ascii")).name
+        b"a".decode(name)  # refuses codecs that are not text encodings (base64...)
+    except (LookupError, ValueError):
+        return None
+    # utf-*: a meta readable as ASCII cannot be UTF-16/32, and UTF-8 is the normal path; the rest are not web charsets
+    if name.startswith("utf") or name in ("punycode", "idna", "undefined", "unicode-escape", "raw-unicode-escape"):
+        return None
+    return "cp1252" if name in ("iso8859-1", "ascii") else name  # as browsers do
+
+
+def _read(path, warnings=None):
+    """The text of a file. A line is added to `warnings` when some characters could not be read."""
+    warnings = [] if warnings is None else warnings
     raw = Path(path).read_bytes()
     if raw.startswith(b"\xff\xfe\x00\x00"):  # UTF-32 LE BOM (a UTF-16 text starting with NUL is not realistic)
         enc = "utf-32"
@@ -58,10 +88,41 @@ def _read(path):
             return raw.decode(enc)
         except UnicodeDecodeError as e:  # never guess: a wrong guess would end with the original in the Recycle Bin
             raise RuntimeError(f"cannot decode {enc} text") from e
+    bom = raw.startswith(codecs.BOM_UTF8)
+    if b"\0" in raw and not raw.startswith(b"{\\rtf"):  # before UTF-8: BOM-less UTF-16 ASCII is valid UTF-8 too
+        even, odd = raw[0::2].count(0), raw[1::2].count(0)
+        few, many = sorted((even, odd))
+        if len(raw) % 2 == 0 and many >= 0.3 * (len(raw) // 2) and few * 20 <= many:
+            try:
+                text = raw.decode("utf-16-le" if odd > even else "utf-16-be")
+            except UnicodeDecodeError:
+                text = "\0"
+            if "\0" not in text:
+                return text
+        raise RuntimeError("not a text file: it contains NUL bytes")
+    declared = None if bom or Path(path).suffix.lower() not in (".html", ".htm") else _meta_charset(raw[:1024])
     try:
-        return raw.decode("utf-8-sig")
+        text = raw.decode("utf-8-sig")
+        if not declared or not text.isascii():  # accents that are valid UTF-8 are UTF-8, whatever the page declares
+            return text
     except UnicodeDecodeError:
-        return raw.decode("cp1252", "replace")
+        pass
+    if declared:
+        try:
+            return raw.decode(declared)
+        except UnicodeDecodeError:
+            warnings.append(BAD_TEXT)
+            return raw.decode(declared, "replace")
+    marked = raw.decode("utf-8-sig", "surrogateescape")  # each bad byte becomes one U+DC80..U+DCFF
+    bad = sum(1 for _ in re.finditer("[\udc80-\udcff]", marked))
+    good = sum(1 for _ in re.finditer("[^\x00-\x7f\udc80-\udcff]", marked))
+    if bom or good > bad:  # UTF-8 with a few damaged bytes: cp1252 would garble every accent
+        warnings.append(BAD_TEXT)
+        return raw.decode("utf-8-sig", "replace")
+    text = raw.decode("cp1252", "replace")
+    if "\ufffd" in text:
+        warnings.append(BAD_TEXT)
+    return text
 
 
 HEADING = re.compile(r"^(?:heading|titre|überschrift|título|titolo)\s*([1-6])$", re.I)  # Word style names, English and localized
@@ -78,7 +139,6 @@ def _check_unzipped(z):
 
 def _docx_html(path):
     import base64
-    import zipfile
 
     import docx
     from docx.oxml import parse_xml
@@ -126,9 +186,22 @@ def _docx_html(path):
                 s += f"<sup>[{len(notes)}]</sup>"
         return ("<b>" if rn.bold else "") + ("<i>" if rn.italic else "") + s + ("</i>" if rn.italic else "") + ("</b>" if rn.bold else "")
 
+    wrappers = {qn(f"w:{t}") for t in ("sdtContent", "ins", "moveTo", "smartTag", "customXml", "dir", "bdo")}
+
+    def kids(el):  # children, looking through containers that only wrap content (w:del and w:moveFrom stay hidden)
+        for c in el.iterchildren():
+            if c.tag == qn("w:sdt"):
+                content = c.find(qn("w:sdtContent"))
+                if content is not None:
+                    yield from kids(content)
+            elif c.tag in wrappers:
+                yield from kids(c)
+            else:
+                yield c
+
     def inline(el, p):
         out = []
-        for c in el.iterchildren():
+        for c in kids(el):
             if c.tag == qn("w:r"):
                 out.append(run(c, p))
             elif c.tag == qn("w:hyperlink"):
@@ -136,11 +209,8 @@ def _docx_html(path):
                 href = d.part.rels[rid].target_ref if rid in d.part.rels else None
                 inner = inline(c, p)
                 out.append(f'<a href="{html.escape(href, quote=True)}">{inner}</a>' if href else inner)
-            elif c.tag in (qn("w:ins"), qn("w:smartTag"), qn("w:customXml"), qn("w:fldSimple")):
+            elif c.tag == qn("w:fldSimple"):
                 out.append(inline(c, p))
-            elif c.tag == qn("w:sdt"):  # content control: keep what is inside
-                content = c.find(qn("w:sdtContent"))
-                out.append(inline(content, p) if content is not None else "")
         return "".join(out)
 
     def list_kind(p, name):  # (list tag, nesting level) or (None, 0)
@@ -171,10 +241,6 @@ def _docx_html(path):
                 yield para(el)
             elif el.tag == qn("w:tbl"):
                 yield None, 0, table(el)
-            elif el.tag == qn("w:sdt"):
-                content = el.find(qn("w:sdtContent"))
-                if content is not None:
-                    yield from items(content.iterchildren())
 
     def join(children):  # list paragraphs share <ul>/<ol>, nested by level
         out, stack = [], []
@@ -190,9 +256,9 @@ def _docx_html(path):
 
     def table(tbl):
         rows, open_v = [], {}  # open_v: grid column -> the cell a vertical merge started in
-        for tr in tbl.findall(qn("w:tr")):
+        for tr in (e for e in kids(tbl) if e.tag == qn("w:tr")):
             cells, col = [], 0
-            for tc in tr.findall(qn("w:tc")):
+            for tc in (e for e in kids(tr) if e.tag == qn("w:tc")):
                 pr = tc.find(qn("w:tcPr"))
                 span = int(pr.xpath("string(w:gridSpan/@w:val)") or 1) if pr is not None else 1
                 vm = pr.find(qn("w:vMerge")) if pr is not None else None
@@ -200,7 +266,7 @@ def _docx_html(path):
                     if col in open_v:
                         open_v[col]["rows"] += 1
                 else:
-                    cell = {"html": join(tc.iterchildren()), "span": span, "rows": 1}
+                    cell = {"html": join(kids(tc)), "span": span, "rows": 1}
                     cells.append(cell)
                     if vm is not None:
                         open_v[col] = cell
@@ -211,7 +277,7 @@ def _docx_html(path):
             + f'>{c["html"]}</td>' for c in cells) + "</tr>" for cells in rows)
         return f'<table border="1" cellspacing="0" cellpadding="4">{body}</table>'
 
-    body = join(d.element.body.iterchildren())
+    body = join(kids(d.element.body))
     if notes:
         body += "<hr>" + "".join(f"<p>[{i}] {html.escape(t)}</p>" for i, t in enumerate(notes, 1))
     return body
@@ -226,8 +292,6 @@ MAX_PART = 50_000_000  # bytes of one unpacked ODT part: a zip bomb must not fil
 
 
 def _odt_html(path):
-    import zipfile
-
     with zipfile.ZipFile(path) as z:  # closed on return: an open handle would block the Recycle Bin and the temp cleanup
         return _odt_from_zip(z)
 
@@ -253,6 +317,9 @@ def _odt_from_zip(z):
         return z.read(name)
 
     content = etree.fromstring(part("content.xml") or b"<x/>", parser)
+    body = content.find(f"{q('office', 'body')}/{q('office', 'text')}")
+    if body is None:
+        raise RuntimeError("not an ODT text document")
     styles_xml = part("styles.xml")
     roots = [content] + ([etree.fromstring(styles_xml, parser)] if styles_xml else [])
     styles, lists = {}, {}
@@ -352,12 +419,11 @@ def _odt_from_zip(z):
                         cells.append(f"<td{attrs}>{blocks(tc)}</td>")
                     rows.append("<tr>" + "".join(cells) + "</tr>")
                 out.append('<table border="1" cellspacing="0" cellpadding="4">' + "".join(rows) + "</table>")
-            else:  # section, table of contents ...: look inside
+            elif tag != "tracked-changes":  # holds the deleted text; else: section, table of contents ...: look inside
                 out.append(blocks(c))
         return "".join(out)
 
-    body = content.find(f"{q('office', 'body')}/{q('office', 'text')}")
-    result = blocks(body) if body is not None else ""
+    result = blocks(body)
     if notes:
         result += "<hr>" + "".join(f"<p>[{i}] {html.escape(t)}</p>" for i, t in enumerate(notes, 1))
     return result
@@ -505,15 +571,16 @@ def _doc_kind(path):
     return kind
 
 
-def load(path, cancel=None):
+def load(path, cancel=None, warnings=None):
+    warnings = [] if warnings is None else warnings
     ext = Path(path).suffix.lower().lstrip(".")
     doc = _Doc()
     if ext in ("md", "markdown"):
-        doc.setMarkdown(_read(path))
+        doc.setMarkdown(_read(path, warnings))
     elif ext in ("html", "htm"):
-        doc.setHtml(_read(path))
+        doc.setHtml(_read(path, warnings))
     elif ext == "rtf":
-        doc.setHtml(_rtf_html(_read(path)))
+        doc.setHtml(_rtf_html(_read(path, warnings)))
     elif ext == "docx":
         doc.setHtml(_docx_html(path))
     elif ext == "odt":
@@ -521,7 +588,7 @@ def load(path, cancel=None):
     elif ext == "doc":  # legacy Word: the content decides, a renamed RTF, DOCX or ODT is read as that
         kind = _doc_kind(path)
         if kind == "rtf":
-            doc.setHtml(_rtf_html(_read(path)))
+            doc.setHtml(_rtf_html(_read(path, warnings)))
         elif kind == "docx":
             doc.setHtml(_docx_html(path))
         elif kind == "odt":
@@ -529,8 +596,9 @@ def load(path, cancel=None):
         else:
             doc.setPlainText(doc_binary.read_text(path, cancel))
     else:
-        doc.setPlainText(_read(path))
-    _strip_local_images(doc)
+        doc.setPlainText(_read(path, warnings))
+    if _strip_local_images(doc) or doc.refused_picture:
+        warnings.append("linked pictures were not carried over")
     return doc
 
 
@@ -713,12 +781,24 @@ def _write_rtf(doc, dst):
 
 LOSSY_IN = {"rtf": "RTF headings, lists and pictures were not carried over",
             "doc": "formatting, tables and pictures were not carried over (text only)"}
-DOCX_DROPPED = ("<w:pict", "<w:txbxContent", "<w:object")  # parts the DOCX reader skips
+DOCX_DROPPED = ("<w:pict", "<w:txbxContent", "<w:object", "<m:oMath", "<w:sym")  # parts the DOCX reader skips
+
+
+def _rtf_loses(doc):
+    """What _write_rtf (paragraphs of text runs only) leaves out of this document."""
+    pictures = False
+    b = doc.begin()
+    while b.isValid() and not pictures:
+        it = b.begin()
+        while not it.atEnd():
+            pictures = pictures or it.fragment().charFormat().isImageFormat()
+            it += 1
+        b = b.next()
+    tables = any(isinstance(f, QTextTable) for f in doc.rootFrame().childFrames())
+    return [msg for hit, msg in ((pictures, "pictures were not carried over"), (tables, "tables were flattened")) if hit]
 
 
 def _odt_loses_content(path):
-    import zipfile
-
     from lxml import etree
 
     with zipfile.ZipFile(path) as z:
@@ -751,8 +831,6 @@ def _odt_drops_pictures(path):
 
 
 def _docx_loses_content(path):
-    import zipfile
-
     with zipfile.ZipFile(path) as z:
         _check_unzipped(z)
         xml = z.read("word/document.xml").decode("utf-8", "replace")
@@ -764,7 +842,10 @@ def _docx_loses_content(path):
 def convert(src, dst, fmt, opts, cancel=None):
     """Returns a warning string when part of the source was not carried over, else None. Cancel is checked per page."""
     QApplication.instance() or QApplication(["convert"])  # QApplication, not QGuiApplication: the window needs that type
-    doc = load(src, cancel)
+    warnings = []
+    doc = load(src, cancel, warnings)
+    if fmt.id == "txt":  # text output never has pictures: only the decoding warning matters
+        warnings = [w for w in warnings if w == BAD_TEXT]
     if cancel is not None and cancel.is_set():
         raise Cancelled()
     if fmt.id == "pdf":
@@ -779,6 +860,7 @@ def convert(src, dst, fmt, opts, cancel=None):
             raise RuntimeError("could not write ODT")
     elif fmt.id == "rtf":
         _write_rtf(doc, dst)
+        warnings += _rtf_loses(doc)
     elif fmt.id == "html":
         Path(dst).write_text(doc.toHtml(), "utf-8")
     else:
@@ -787,10 +869,10 @@ def convert(src, dst, fmt, opts, cancel=None):
     if ext == "doc":  # the warning follows the content, as load() does
         ext = {"ole": "doc", "rtf": "rtf", "docx": "docx", "odt": "odt"}[_doc_kind(src)]
     if ext == "docx" and _docx_loses_content(src):
-        return "text boxes, vector images or legacy objects were not carried over"
+        warnings.append("text boxes, vector images, equations, symbols or legacy objects were not carried over")
     if ext == "odt":
-        lost = [msg for hit, msg in ((_odt_loses_content(src), "drawings and text boxes may not be carried over in full"),
-                                     (_odt_drops_pictures(src), "pictures were not carried over")) if hit]
-        if lost:
-            return "; ".join(lost)
-    return LOSSY_IN.get(ext)
+        warnings += [msg for hit, msg in ((_odt_loses_content(src), "drawings and text boxes may not be carried over in full"),
+                                          (_odt_drops_pictures(src), "pictures were not carried over")) if hit]
+    if ext in LOSSY_IN:
+        warnings.append(LOSSY_IN[ext])
+    return "; ".join(dict.fromkeys(warnings)) or None

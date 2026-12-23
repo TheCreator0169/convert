@@ -8,7 +8,10 @@ from .process import Cancelled
 
 
 MAX_PAGES = 500
+DAMAGED = "the file is damaged, some content may be missing"
 MAX_PIXELS = 100_000_000  # per page: about 400 MB of RGB
+# MuPDF errors seen on healthy EPUB files (modern CSS, a missing font): no content is lost
+HARMLESS = ("syntax error: css syntax error", "format error: cannot locate font")
 
 
 def _open(src):
@@ -26,23 +29,38 @@ def _open(src):
     return pymupdf.open(stream=Path(src).read_bytes(), filetype=ext)
 
 
-def merge(sources, dst, page_of, cancel=None):
-    """Every file into `dst`, in order. page_of(path) gives the PDF bytes of a picture."""
+def _damaged(doc):
+    """True when MuPDF had to repair the file or met an error since the last reset: lines or pages may be gone.
+    Its other messages (odd fonts, colour profiles) are common on healthy files."""
     import pymupdf
 
+    lines = pymupdf.TOOLS.mupdf_warnings().splitlines()
+    return doc.is_repaired or any((" error: " in s or s.startswith(("premature end", "cannot decode")))
+                                  and not s.startswith(HARMLESS) for s in lines)
+
+
+def merge(sources, dst, page_of, cancel=None):
+    """Every file into `dst`, in order. page_of(path) gives the PDF bytes of a picture. Returns the names of damaged PDFs."""
+    import pymupdf
+
+    damaged = []
     with pymupdf.open() as out:
         for src in sources:
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
             if Path(src).suffix.lower() == ".pdf":
+                pymupdf.TOOLS.reset_mupdf_warnings()
                 with pymupdf.open(src) as doc:
                     if doc.needs_pass:
                         raise RuntimeError(f"{Path(src).name} is password protected")
                     out.insert_pdf(doc)
+                    if _damaged(doc):
+                        damaged.append(Path(src).name)
             else:
                 with pymupdf.open(stream=page_of(src), filetype="pdf") as doc:
                     out.insert_pdf(doc)
         out.save(dst, garbage=3, deflate=True)
+    return damaged
 
 
 def _docx(doc, dst, cancel):
@@ -68,6 +86,9 @@ def convert(src, fmt, opts, cancel=None):
     if fmt.id == "pdf" and Path(src).suffix.lower() == ".pdf":
         raise RuntimeError("already a PDF")
     try:
+        import pymupdf
+
+        pymupdf.TOOLS.reset_mupdf_warnings()
         with _open(src) as doc:
             if doc.needs_pass:
                 raise RuntimeError("password protected")
@@ -106,6 +127,8 @@ def convert(src, fmt, opts, cancel=None):
                     dst = unique_path(src, fmt.ext, f" p{n:0{pad}d}")
                     outs.append(dst)
                     page.get_pixmap(dpi=opts["dpi"]).save(dst)
+            if _damaged(doc):  # after the work: MuPDF repairs and complains as pages are read
+                warn = "; ".join(filter(None, [warn, DAMAGED]))
         if not outs or any(not o.exists() or o.stat().st_size == 0 for o in outs):
             raise RuntimeError("converter wrote no output")
     except BaseException:

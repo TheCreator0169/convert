@@ -1,3 +1,5 @@
+Current plan: `update-futures-Opus-5.6.md`.
+
 # Next versions (plan only, nothing built)
 
 Written 2026-11-19 from three read-only agent reports (scout, security-auditor, tester). The claims re-checked in code
@@ -40,15 +42,15 @@ Agent: windows-builder, security-auditor on convert.iss. Needs the user for the 
 
 ## v0.2.0: bigger features (each only after the user chooses)
 - ~~Light theme + system choice (U6, D5). ui-designer. M.~~ Done in v0.2.1: System, Dark or Light.
-- Windows 11 menu via sparse MSIX: **done in v0.2.4, pending publication** (2026-11-21). Limit: on the user's build 26300 the entry is under "Applications extensions" in the short menu, not at the root. No paid signing; self-signed certificate trusted in LocalMachine\TrustedPeople. L.
-- Quick-convert submenu (user request 2026-11-21): **done in v0.2.5, pending publication** (2026-11-25): the Windows 11 entry is a flyout of "Convert to <format>" items from `formats.QUICK`, then "Open Convert...". Open ideas: a flyout for the classic "Show more options" entry (if it can be done with registry subcommands); user-chosen quick formats; a progress window for long jobs.
+- Windows 11 menu via sparse MSIX: **done in v0.2.4, published** (2026-11-21). Limit: on the user's build 26300 the entry is under "Applications extensions" in the short menu, not at the root. No paid signing; self-signed certificate trusted in LocalMachine\TrustedPeople. L.
+- Quick-convert submenu (user request 2026-11-21): **done in v0.2.5, published** (2026-11-25): the Windows 11 entry is a flyout of "Convert to <format>" items from `formats.QUICK`, then "Open Convert...". Open ideas: a flyout for the classic "Show more options" entry (if it can be done with registry subcommands); user-chosen quick formats; a progress window for long jobs.
 - QSV / AMF encoders: no hardware here; ask the user to test on a PC that has it. S.
 - ~~Legacy .doc input. L / S.~~ Done in v0.2.2: text only (own reader on olefile, no LibreOffice). (HEIC multi-frame: done in v0.2.0.)
 
 ## Doc fixes (any time, no version)
 Done: ROADMAP.md D2 (built in v0.1.13); known-issues GIF line gone; H9 done (v0.1.14); convert-testing `test_process` wording fixed (2026-11-20).
-Open, planned in v0.2.3 (in progress, not built): refuse network and device paths; write the lossy `.doc` warning to the log; replace the fixed 6 s sleep in test_single_instance (still `time.sleep(6)`, flaky); docs.
-Windows 11 menu: done in v0.2.4, pending publication (2026-11-21). Sparse MSIX and native C++ DLL; on the user's build 26300 the entry is under "Applications extensions", not at the root. Not checked on other builds.
+Done in v0.2.3: refuse network and device paths; write the lossy `.doc` warning to the log; test_single_instance polls instead of a fixed 6 s sleep (grep: no `sleep(6)` left). Open: docs.
+Windows 11 menu: done in v0.2.4, published (2026-11-21). Sparse MSIX and native C++ DLL; on the user's build 26300 the entry is under "Applications extensions", not at the root. Not checked on other builds.
 Agent: builder, then reviewer.
 
 ## Decisions for the user

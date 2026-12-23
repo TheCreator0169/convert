@@ -5,11 +5,13 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.11 in progress (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, PUBLISHED 2026-12-11 (release v0.2.11, `3f8f949`, CI green: 589 tests, 10 skipped, download and signature checked with the app's code).
+**v0.2.13 coded, not committed, not built (2026-12-23): nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. To check in the frozen build: CMYK JPG to PNG (`PIL.ImageCms`).
+
+**v0.2.11 done (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, PUBLISHED 2026-12-11 (release v0.2.11, `3f8f949`, CI green: 589 tests, 10 skipped, download and signature checked with the app's code).
 
 **v0.2.12 PUBLISHED 2026-12-11** (release v0.2.12, `89bf895`, CI green: 609 tests, 12 skipped; download and signature checked with the app's code; setup tested by the user): install to `Program Files` with an admin prompt (`installer\migrate.ps1` removes the per-user copy), CI actions on Node 24 with Inno Setup installed there, and lot 2 of conversions (PDF to DOCX, MP4 under 25 MB, CSV and JSON, JPEG XL). Standard accounts without an admin password can no longer install.
 
-**v0.2.10 in progress (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass. Committed `bced727`, built from `e1e98f7`, PUBLISHED 2026-12-11 (release v0.2.10, `6e839bb`, CI green, download and signature checked with the app's code).
+**v0.2.10 done (2026-12-11): the update line stays.** The release page found is kept in `settings.json` (`update_found`) and shown at every launch until installed, no extra request; hidden when the check is switched off. 586 tests pass. Committed `bced727`, built from `e1e98f7`, PUBLISHED 2026-12-11 (release v0.2.10, `6e839bb`, CI green, download and signature checked with the app's code).
 
 **v0.2.9 coded (2026-12-11): new conversions, "lot 1" approved by the user. 585 tests pass. Committed `398f9fa`, built, PUBLISHED 2026-12-11 (release v0.2.9, `5d2b156`, CI green, download and signature checked with the app's code).**
 Plan (order; tests after each step; commit/build/publish only on the user's word):
@@ -20,11 +22,11 @@ Plan (order; tests after each step; commit/build/publish only on the user's word
 4. Merge entry in the format list for 2+ images or 2+ PDFs (name `... merged.pdf`, originals never trashed, not in --cli/--quick).
 5. DLL rebuild, one smoke_frozen fixture per family, version 0.2.9, README, known-issues.
 
-**v0.2.7 built, not published (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
+**v0.2.7 built, published (2026-12-11): install an update from the update line.** Publishing needs the `.sig` next to the installer (`tools\release_sign.ps1 -Setup ...`); copies up to v0.2.6 only show the link, so the full loop can first be seen from v0.2.7 to v0.2.8.
 
-**Latest published release: v0.2.5** (quick-convert flyout in the Windows 11 menu; tag CI green).
+**Latest published release: v0.2.12** (see the v0.2.12 entry above; CI green).
 
-**v0.2.6 in progress (2026-12-11): audit release. Committed and built locally, not pushed, not published.**
+**v0.2.6 done (2026-12-11): audit release. Committed and built locally, pushed, published.**
 - Security: HTML input can no longer read a local file through a background; RTF nesting capped at 1000; ffconcat playlists refused; the elevated PowerShell steps load system modules only.
 - Stability: 60 s timeout on the ffmpeg probe and encoder test; cancel kills a stubborn ffmpeg and stays a cancel when the output is locked; closing during a batch hides the window and quits when the batch ends; the quick-convert toast names what was dropped.
 - Speed: pymupdf, send2trash and urllib.request are imported on first use (`convert_win.ui` import about 520 ms to 225 ms on this PC).
