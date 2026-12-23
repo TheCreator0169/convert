@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.14 coded, not built (2026-12-23): files that failed or looked wrong.** Items 14 to 25 of `update-futures-Opus-5.6.md`; tests in `test_v0214_media.py`, `test_v0214_docs.py`, `test_v0214_window.py`.
+**v0.2.14 built from `f3991a1`, not published (2026-12-23): files that failed or looked wrong.** Items 14 to 25 of `update-futures-Opus-5.6.md`; tests in `test_v0214_media.py`, `test_v0214_docs.py`, `test_v0214_window.py`.
 
 **v0.2.13 PUBLISHED 2026-12-23: nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. Built from `2477d4f`, release at `0b189ba`, CI green: 656 tests, 12 skipped; download and signature checked with the app's code.
 

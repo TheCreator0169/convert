@@ -362,3 +362,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Nothing lost in silence: a lossy or damaged conversion warns or keeps the original (items 1 to 13 of `docs/update-futures-Opus-5.6.md`).
 - Tests in source mode: 656, 11 skipped, all pass. Frozen smoke test passed. Frozen exe also checked on CMYK JPG, 16-bit PNG, cut MP4 and PDF, tagged OPUS, DOCX content controls, empty ODT, windows-1251 HTML.
 - Not verified: install over v0.2.12, the Explorer menu, the window of the frozen exe, CI.
+
+## v0.2.14 (2026-12-23)
+
+- Built with `build.ps1 v0.2.14` from commit `f3991a1`. Not published.
+- Convert.exe sha256 `a5d6095502ced04cbb7c7443ce1ba5ca1dc9e11f2342ff123a39184324745080`.
+- Convert-Setup-v0.2.14.exe sha256 `b85b745bf50837055c7c16b965fa641978e153ffaf6fb5724f5a1d2076d62df7`.
+- Files that failed or looked wrong (items 14 to 25 of `docs/update-futures-Opus-5.6.md`).
+- Tests in source mode: 694, 1 skipped, all pass. Frozen smoke test passed. Frozen exe also checked on an odd-sized video, MP4 subtitles to MKV, 5.1(side) to Opus, a 1-frame video under 25 MB, HDR, MPO, a wide picture to PDF, a French CSV, a TXT with control characters, `--cli` without a file.
+- Not verified: install over v0.2.13, the Explorer menu, the window of the frozen exe, CI.
