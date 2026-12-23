@@ -4,6 +4,8 @@ One entry per gotcha: symptom, cause, fix or status.
 
 ## Open
 
+- **Windows 11 menu: only the first 2,000 selected files are taken** (`kMaxEnumInvoke` in `shell_ext\ConvertMenu.cpp`), without a message. Kept on purpose: a command line holds about 30,000 characters, so more files would start dozens of Convert processes at once. Drop the files on the window instead.
+- **Convert already open as administrator** (v0.2.15): a second launch hands its files to that window. Tested with a simulated refusal only; if Windows refuses the hand-over, a second window opens after 10 s.
 - **Limits of v0.2.14.** 5.1 sound to WMA fails when Channels is on Keep (choose Stereo). HDR video is not tone-mapped: a warning, original kept. A table cell spans 100 columns at most; CSV and JSON stop at 6 million cells. Wide pictures side by side in one table row can still run off a PDF page. A CSV with long column names still gives a much larger JSON.
 - **Convert pressed again (v0.2.14).** With the same format, options and Recycle Bin switch, only the files that are not done (or changed on disk) are converted; when all are done, all are converted again. A finished output that was deleted by hand is not made again until then.
 - **Damaged input (v0.2.13).** A cut MP4 or FLAC, and a PDF or CBZ that MuPDF has to repair, give a warning and the original is kept. Not detected: an MP3, MP2, AC3, OPUS or WMA cut half-way (ffmpeg reports nothing), and an EPUB with a missing chapter. With the Recycle Bin switch on, such an original is still moved. A merge names damaged PDFs, but only sees damage in their structure, not inside a page.

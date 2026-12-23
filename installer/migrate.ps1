@@ -19,7 +19,9 @@ Get-AppxPackage -Name $Package | Remove-AppxPackage
 foreach ($p in @(Get-Process -Name dllhost)) {  # Explorer's COM host keeps the old DLL loaded: that one process, by PID
     if (@($p.Modules | Where-Object { $_.FileName -eq "$Old\ConvertMenu.dll" }).Count) { Stop-Process -Id $p.Id -Force }
 }
-Remove-Item -LiteralPath $Old -Recurse -Force
+# unins000.exe goes last: it is what tells the next setup to try again when a file is in use now.
+Get-ChildItem -LiteralPath $Old -Force | Where-Object { $_.Name -ne 'unins000.exe' } | Remove-Item -Recurse -Force
+if (@(Get-ChildItem -LiteralPath $Old -Force).Count -le 1) { Remove-Item -LiteralPath $Old -Recurse -Force }
 foreach ($key in $Keys) { Remove-Item -LiteralPath $key -Recurse -Force }  # the second "Convert" in Settings, Apps
 foreach ($lnk in $Shortcuts) { Remove-Item -LiteralPath $lnk -Force }
 exit 0

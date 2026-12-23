@@ -1,6 +1,6 @@
 # Update futures - Opus 5.6
 
-Written 2026-12-23 after a full review of v0.2.12 (commit `fad0bb3`). Items 1 to 13 (v0.2.13) are published, items 14 to 25 (v0.2.14) are built, not published; the rest is a plan.
+Written 2026-12-23 after a full review of v0.2.12 (commit `fad0bb3`). Items 1 to 13 (v0.2.13) and 14 to 25 (v0.2.14) are published; the rest is a plan.
 
 **How it was reviewed.** Four Sonnet agents (documents, media, window, installer and security) and one Haiku agent
 (tests, docs). Opus re-checked the most serious findings.
@@ -48,6 +48,8 @@ Every fix gets one test that fails without it.
 | 25 | Small ones: 1-frame video to "MP4 25 MB" fails; transparent RGB PNG to JPG shows the hidden colour; "PDF (all in one file)" is not remembered; relaunch hides "Open folder"; `--cli` with no file exits 0 | A |
 
 ## v0.2.15: installer, access, CI
+
+Coded 2026-12-23, not published. Item 31: the 2,000-file limit stays (see `known-issues.md`). Item 29 also covers the buttons, the checkbox and the Advanced box.
 
 | # | Problem | Status |
 |---|---|---|

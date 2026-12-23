@@ -139,5 +139,14 @@ def download(tag, folder):
             pass
 
 
+def clean(folder):
+    """Deletes installers left by an earlier update. One still in use stays until the next start."""
+    for old in Path(folder).glob("Convert-Setup-*"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
 def safe_page(url):
     return isinstance(url, str) and PAGE_RE.fullmatch(url) is not None

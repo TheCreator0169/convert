@@ -204,6 +204,10 @@ begin
     if FileExists(Script) then
       ExecAsOriginalUser(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
         '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { the menu was unticked: its certificate must not stay trusted. Elevated: the store is machine-wide. }
+    if FileExists(Script) and not WizardIsTaskSelected('win11menu') then
+      Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+        '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" -CertOnly', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   { never in a silent run: nobody saw the box. A failure shows on the last page, with the command to type. }
   if (CurStep = ssPostInstall) and not WizardSilent and OfferFfmpeg() and FfmpegPage.Values[0] then

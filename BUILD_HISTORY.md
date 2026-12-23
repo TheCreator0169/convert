@@ -365,7 +365,7 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 
 ## v0.2.14 (2026-12-23)
 
-- Built with `build.ps1 v0.2.14` from commit `f3991a1`. Not published.
+- Built with `build.ps1 v0.2.14` from commit `f3991a1`. Published 2026-12-23.
 - Convert.exe sha256 `a5d6095502ced04cbb7c7443ce1ba5ca1dc9e11f2342ff123a39184324745080`.
 - Convert-Setup-v0.2.14.exe sha256 `b85b745bf50837055c7c16b965fa641978e153ffaf6fb5724f5a1d2076d62df7`.
 - Files that failed or looked wrong (items 14 to 25 of `docs/update-futures-Opus-5.6.md`).

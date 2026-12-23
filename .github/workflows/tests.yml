@@ -11,8 +11,8 @@ jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
           cache: pip
@@ -41,5 +41,15 @@ jobs:
           if (-not (Test-Path $iscc)) { throw 'Inno Setup is not installed: the installer tests would be skipped' }
       - name: Install the pinned dependencies
         run: pip install -r requirements.txt
+      - name: Build the Explorer menu DLL (its tests would be skipped without it)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_shell_ext.ps1
+          if ($LASTEXITCODE -ne 0) { throw "shell extension build failed (exit $LASTEXITCODE)" }
+          if (-not (Test-Path build\shell_ext\ConvertMenu.dll)) { throw 'ConvertMenu.dll is missing' }
+          # The build rewrote the headers, so the suite can no longer see a stale committed one.
+          git diff --exit-code -- shell_ext/exts.h shell_ext/quick.h
+          if ($LASTEXITCODE -ne 0) { throw 'shell_ext headers are stale: run tools\gen_ext_header.py and commit them' }
       - name: Run every suite
+        shell: powershell  # pwsh would pass its module path on to the Windows PowerShell scripts under test
         run: python -m unittest discover -s tests -t .

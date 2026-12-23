@@ -270,7 +270,7 @@ class TileDelegate(QStyledItemDelegate):
         kind = str(index.data(Qt.UserRole) or "")
         badge = QRect(r.left() + 8, r.top() + 8, QFontMetrics(font).horizontalAdvance(kind) + 12, 16)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(pal["accent"]))
+        p.setBrush(QColor(pal["fill"]))
         p.drawRoundedRect(badge, 4, 4)
         p.setPen(QColor(pal["accent_text"]))
         p.drawText(badge, Qt.AlignCenter, kind)
@@ -1088,7 +1088,7 @@ def claim_first(name=PIPE):
     global _mutex
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # windll cannot take use_last_error
     _mutex = kernel32.CreateMutexW(None, False, f"Local\\{name}")
-    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+    return ctypes.get_last_error() not in (183, 5)  # already exists; access denied: the other one runs as administrator
 
 
 def run(files):
@@ -1102,6 +1102,7 @@ def run(files):
         # it never answered (crashed?): carry on as the first instance
     st = settings.load()  # once, and before the window: the theme is applied first, so the window never opens in the wrong one
     apply_theme(app, st["theme"])
+    update_check.clean(settings.log_dir().parent / "updates")
     QLocalServer.removeServer(PIPE)  # stale pipe name after a crash
     server = QLocalServer()
     server.setSocketOptions(QLocalServer.UserAccessOption)  # only this Windows user may connect

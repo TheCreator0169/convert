@@ -1,4 +1,6 @@
-# Builds shell_ext\ConvertMenu.dll (native x64 IExplorerCommand) with VS 2019 BuildTools cl/rc/link.
+# Builds shell_ext\ConvertMenu.dll (native x64 IExplorerCommand) with cl/rc/link from VS 2019 BuildTools,
+# or, where that is absent (CI), from the latest Visual Studio that vswhere reports.
+# Python: .venv-win, else `python` on PATH.
 # Usage: powershell -File tools\build_shell_ext.ps1 [-Out build\shell_ext]
 param([string]$Out = 'build\shell_ext')
 
@@ -13,7 +15,12 @@ New-Item -ItemType Directory -Force -Path $obj | Out-Null
 
 # 1. Regenerate the extension list from convert_win.formats.EXT_TYPE.
 $py = Join-Path $root '.venv-win\Scripts\python.exe'
-if (-not (Test-Path $py)) { throw "Missing venv python: $py" }
+if (-not (Test-Path $py)) {
+    # CI has no venv; the generator needs the standard library only.
+    $onPath = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $onPath) { throw "Missing venv python ($py) and no python on PATH" }
+    $py = $onPath.Source
+}
 & $py (Join-Path $root 'tools\gen_ext_header.py')
 if ($LASTEXITCODE -ne 0) { throw "gen_ext_header.py failed (exit $LASTEXITCODE)" }
 
@@ -27,9 +34,18 @@ $verH = @(
 ) -join "`r`n"
 [IO.File]::WriteAllText((Join-Path $Out 'ver.h'), $verH + "`r`n", [Text.Encoding]::ASCII)
 
-# 3. Import the VS 2019 x64 build environment (cl, rc, link, dumpbin, SDK paths).
+# 3. Import the x64 build environment (cl, rc, link, dumpbin, SDK paths).
+# VS 2019 BuildTools first, so local release builds keep the same compiler.
 $vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
-if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found: $vcvars" }
+if (-not (Test-Path $vcvars)) {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vs = $null
+    if (Test-Path $vswhere) {
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    }
+    if ($vs) { $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat' }
+    if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found: no VS 2019 BuildTools and vswhere found no Visual Studio with the x64 C++ tools" }
+}
 $envDump = cmd /c "`"$vcvars`" >nul 2>&1 && set"
 if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed (exit $LASTEXITCODE)" }
 foreach ($line in $envDump) {

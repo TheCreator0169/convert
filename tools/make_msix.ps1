@@ -1,6 +1,6 @@
 # Builds the sparse MSIX for the Windows 11 context menu.
 #   build\win11\Convert.msix   signed with a throw-away certificate (its private key is deleted at the end)
-#   build\win11\Convert.cer    the public certificate; register.ps1 trusts it per user
+#   build\win11\Convert.cer    the public certificate; register.ps1 trusts it for the whole PC (LocalMachine\TrustedPeople)
 #   build\win11\thumbprint.txt thumbprint of the signing certificate
 #   build\win11\register.ps1, unregister.ps1
 # Relative -Dll and -Out paths are taken from the repository root, so the script works from any folder.
@@ -16,6 +16,11 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Subject = 'CN=TheCreator0169'
 $Clsid = '6D1C2F3A-8B47-4E59-9A0C-3F5B7E21D4C8'
 $Sdk = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64'
+if (-not (Test-Path -LiteralPath "$Sdk\MakeAppx.exe")) {  # CI: the newest SDK there
+    $Sdk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\MakeAppx.exe' -ErrorAction SilentlyContinue |
+        Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 -ExpandProperty DirectoryName
+    if (-not $Sdk) { throw 'MakeAppx.exe not found: no Windows 10 SDK' }
+}
 
 function Get-FullPath([string]$p) {
     if ([IO.Path]::IsPathRooted($p)) { return [IO.Path]::GetFullPath($p) }
@@ -37,6 +42,7 @@ try {
     $template = Join-Path $Root 'win11\AppxManifest.xml'
     $logo = Join-Path $Root 'assets\logo.png'
     $py = Join-Path $Root '.venv-win\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $py)) { $py = (Get-Command python -CommandType Application | Select-Object -First 1).Source }  # CI has no venv
     $makeappx = Join-Path $Sdk 'MakeAppx.exe'
     $signtool = Join-Path $Sdk 'SignTool.exe'
     foreach ($f in $template, $logo, $py, $makeappx, $signtool, $Dll,
