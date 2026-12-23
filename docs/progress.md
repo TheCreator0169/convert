@@ -5,7 +5,7 @@ Build details (hashes, archives) live in `BUILD_HISTORY.md`; do not copy them he
 
 ## Current work
 
-**v0.2.13 coded, not committed, not built (2026-12-23): nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. To check in the frozen build: CMYK JPG to PNG (`PIL.ImageCms`).
+**v0.2.13 built from `2477d4f`, not published (2026-12-23): nothing lost in silence.** Items 1 to 13 of `update-futures-Opus-5.6.md`; tests in `test_v0213_media.py`, `test_v0213_docs.py`, `test_v0213_window.py`. The user tests the installer next.
 
 **v0.2.11 done (2026-12-11): a stopped setup no longer breaks the app** (`installer\runtime.iss`, `tests\test_installer.py`). 589 tests pass. Committed `52897d4`, built from `a9bc617`, PUBLISHED 2026-12-11 (release v0.2.11, `3f8f949`, CI green: 589 tests, 10 skipped, download and signature checked with the app's code).
 

@@ -353,3 +353,12 @@ Contents: cancel stops image jobs between frames and document jobs between pages
 - Installs to Program Files with an administrator prompt and removes the per-user install. PDF to DOCX, MP4 under 25 MB, CSV and JSON, JPEG XL.
 - Tests in source mode: 609, 1 skipped, all pass. Frozen smoke test passed.
 - Not verified: the elevated install, the migration from v0.2.11, uninstall, the Explorer menu on CSV and JSON, CI.
+
+## v0.2.13 (2026-12-23)
+
+- Built with `build.ps1 v0.2.13` from commit `2477d4f`. Not published.
+- Convert.exe sha256 `c8c3beb98c37b4566347f73aacf1d240f45423117ce583e88f1d101db0102f89`.
+- Convert-Setup-v0.2.13.exe sha256 `d020b61d80029a62dcf3f1639049a0a1c64f58aa6840b4f304dad46f3869836a`.
+- Nothing lost in silence: a lossy or damaged conversion warns or keeps the original (items 1 to 13 of `docs/update-futures-Opus-5.6.md`).
+- Tests in source mode: 656, 11 skipped, all pass. Frozen smoke test passed. Frozen exe also checked on CMYK JPG, 16-bit PNG, cut MP4 and PDF, tagged OPUS, DOCX content controls, empty ODT, windows-1251 HTML.
+- Not verified: install over v0.2.12, the Explorer menu, the window of the frozen exe, CI.
